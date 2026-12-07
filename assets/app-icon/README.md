@@ -1,8 +1,8 @@
 # PhotoCraft app icon
 
-> **PhotoCraft Pro:** the regular (non-nightly) icon is now a **PC monogram**: bold letters with a
-> light-to-app-colour gradient on a dark rounded tile with an app-colour ring (the ring is left out at
-> 48 px and below so the letters stay readable). Letter outlines come from Montserrat ExtraBold
+> **PhotoCraft Pro:** the regular (non-nightly) icon is now a **Pc monogram**: a capital and a
+> lowercase letter with a light-to-app-colour gradient on a dark rounded tile (drawn slightly larger
+> at 48 px and below so they stay readable). Letter outlines come from Montserrat ExtraBold
 > (SIL Open Font License 1.1); the font itself is not embedded. The nightly files below still show
 > the original drawing.
 
