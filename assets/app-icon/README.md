@@ -1,5 +1,11 @@
 # PhotoCraft app icon
 
+> **PhotoCraft Pro:** the regular (non-nightly) icon is now a **PC monogram**: bold letters with a
+> light-to-app-colour gradient on a dark rounded tile with an app-colour ring (the ring is left out at
+> 48 px and below so the letters stay readable). Letter outlines come from Montserrat ExtraBold
+> (SIL Open Font License 1.1); the font itself is not embedded. The nightly files below still show
+> the original drawing.
+
 A **nine-tailed kitsune with a brow diamond**: an engraving portrait, seated, looking back at the
 viewer, in the Crafting Apps' owl-template framing (full-bleed field, head and body filling the
 tile, tails running off the edges).
