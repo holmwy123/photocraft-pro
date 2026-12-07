@@ -360,7 +360,9 @@ pub struct ToolOptions {
     pub move_auto_select: bool,
     #[serde(default = "default_move_target")]
     pub move_target: String,
-    #[serde(default)]
+    /// On by default in PhotoCraft Pro: clicking a layer shows its transform handles at once, as
+    /// in current Photoshop, with no ⌘/Ctrl+T needed.
+    #[serde(default = "yes")]
     pub move_show_transform: bool,
     /// Move tool options bar, gear menu (#11381), all on by default: outline the layer under the
     /// pointer, open the closed groups of a layer picked by a canvas click, and outline the layer
@@ -713,7 +715,7 @@ impl Default for ToolOptions {
             slice_height: 1.0,
             move_auto_select: true,
             move_target: default_move_target(),
-            move_show_transform: false,
+            move_show_transform: true,
             move_show_hover_bounds: true,
             move_expand_group_on_click: true,
             move_show_layers_hover_bounds: true,

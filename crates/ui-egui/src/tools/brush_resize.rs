@@ -33,6 +33,8 @@ const OPACITY_TRAVEL: f32 = 400.0;
 const TOLERANCE_TRAVEL: f32 = 400.0;
 /// The overlay alpha of the preview tint.
 const TINT_ALPHA: u8 = 110;
+/// A foreground-coloured preview never goes fully clear, so a 0 % opacity brush still shows its size.
+const MIN_FILL_ALPHA: u8 = 24;
 
 /// The brush resize drag of the painting tools, kept in `PhotocraftApp::brush_resize`. The painting tool takes it
 /// out of the app for each call, so its methods get the app as an argument.
@@ -84,10 +86,23 @@ fn options(app: &PhotocraftApp) -> BrushResizeOptions {
         let travel = if app.session.prefs().tools.disable_brush_opacity_on_hud { 0.0 } else { OPACITY_TRAVEL };
         options.level(BrushLevel::Opacity).travel(travel)
     };
-    // Preferences ▸ Cursors ▸ Brush Preview colour; red, as in Photoshop, when it is unreadable.
+    options.tint(DataColor::new(preview_tint(app)))
+}
+
+/// The preview's fill. Tools that lay down the foreground colour show it at the brush's opacity, so
+/// the preview looks like the stroke will (solid at 100 %, see-through below). Other tools (erasers,
+/// selection brushes, Color Replacement) keep Preferences ▸ Cursors ▸ Brush Preview colour; red, as
+/// in Photoshop, when it is unreadable.
+fn preview_tint(app: &PhotocraftApp) -> egui::Color32 {
+    let to_u8 = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    if matches!(app.ui.tool, Tool::Brush | Tool::Pencil | Tool::MixerBrush) {
+        let [r, g, b, _] = app.session.tools.foreground;
+        let alpha = to_u8(app.session.tools.brush.opacity).max(MIN_FILL_ALPHA);
+        return egui::Color32::from_rgba_unmultiplied(to_u8(r), to_u8(g), to_u8(b), alpha);
+    }
     let [r, g, b] =
         crate::color_picker_ui::parse_hex(&app.session.prefs().cursors.brush_preview_color).map_or([255, 0, 0], |c| c.map(|v| (v * 255.0).round() as u8));
-    options.tint(DataColor::new(egui::Color32::from_rgba_unmultiplied(r, g, b, TINT_ALPHA)))
+    egui::Color32::from_rgba_unmultiplied(r, g, b, TINT_ALPHA)
 }
 
 impl PaintResize {

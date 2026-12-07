@@ -292,6 +292,7 @@ fn label_override(key: &str) -> Option<&'static str> {
         // The Graphics block draws its own heading, the backend and the adapter; the label is what the search reads.
         "gpuBackend" => "Graphics: GPU Backend and GPU Adapter",
         "openInCameraRaw" => "Open in RAW Develop",
+        "photoshopNames" => "Use Photoshop Feature Names",
         "openAsSmartObject" => "Open as Smart Object",
         "writeXmpSidecars" => "Sidecars",
         "workflowPreset" => "Preset",

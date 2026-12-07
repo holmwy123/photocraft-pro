@@ -13,6 +13,10 @@ const BANNED: &[&str] = &[
 // name Save Actions writes back (the menu item and window read "RAW Develop"), and the names a
 // command list is filtered by.
 const ALLOWED: &[&str] = &[
+    // PhotoCraft Pro: the replacement names of Preferences › Interface › Use Photoshop Feature
+    // Names (`i18n::photoshop_name`), on by default.
+    "Camera Raw",
+    "Camera Raw Defaults",
     "Adobe Camera Raw Filter",
     "Camera Raw Filter",
     "Camera Raw Defaults",
