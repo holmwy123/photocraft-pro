@@ -6,6 +6,9 @@ use crate::PhotocraftApp;
 
 /// The update checker's state (desktop); the web build has none.
 pub(crate) struct Runtime {
+    /// Updates from this fork's own releases, in a build the workflow numbered (these replace `updater`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fork: crate::fork_update_ui::ForkUpdate,
     /// The one checker: the startup prompt, the manual check, the installation and the last update's outcome.
     #[cfg(not(target_arch = "wasm32"))]
     updater: Option<craft::update::updater::Updater>,
@@ -26,9 +29,17 @@ impl Default for Runtime {
     fn default() -> Self {
         Self {
             #[cfg(not(target_arch = "wasm32"))]
-            updater: stable_updater(crate::os_window::identity(), || {
-                craft::update::updater::Updater::new(&crate::UPDATE_APP, photocraft_engine::build_info::VERSION)
-            }),
+            fork: Default::default(),
+            // A fork build updates from the fork's releases; the upstream updater would offer it
+            // the upstream project's builds instead.
+            #[cfg(not(target_arch = "wasm32"))]
+            updater: if crate::fork_update_ui::active() {
+                None
+            } else {
+                stable_updater(crate::os_window::identity(), || {
+                    craft::update::updater::Updater::new(&crate::UPDATE_APP, photocraft_engine::build_info::VERSION)
+                })
+            },
             #[cfg(not(target_arch = "wasm32"))]
             result_dialog: None,
             #[cfg(not(target_arch = "wasm32"))]
@@ -40,6 +51,9 @@ impl Default for Runtime {
 /// Help ▸ Check for Updates: starts a check whose outcome the result window shows.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn check(app: &mut PhotocraftApp, _ctx: &egui::Context, _params: Value) -> Result<Value, String> {
+    if crate::fork_update_ui::active() {
+        return Ok(crate::fork_update_ui::check(app));
+    }
     let updater = app.updates_rt.updater.as_mut().ok_or("Nightly updates are managed by ArtCraft Launcher")?;
     updater.check_now();
     app.ui.updates_open = true;
@@ -57,6 +71,9 @@ pub(crate) fn check(_app: &mut PhotocraftApp, _ctx: &egui::Context, _params: Val
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn tick(app: &mut PhotocraftApp) {
     use craft::update::updater::Status;
+    if crate::fork_update_ui::active() {
+        return crate::fork_update_ui::tick(app);
+    }
     let Some(updater) = app.updates_rt.updater.as_mut() else { return };
     if app.session.prefs().general.automatically_check_updates {
         updater.check_at_start();
@@ -81,6 +98,9 @@ pub(crate) fn show(_app: &mut PhotocraftApp, _ctx: &egui::Context) {}
 /// before `DialogHost::run`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    if crate::fork_update_ui::active() {
+        return crate::fork_update_ui::show(app, ctx);
+    }
     use craft::update::stack_dialogs::{CheckChoice, UpdateCheckDialog};
     use craft::update::updater::{Action, Status};
 
@@ -139,6 +159,9 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
 /// The updater's installation progress or error line, for `ui.inspect`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn status_message(app: &PhotocraftApp) -> Option<String> {
+    if crate::fork_update_ui::active() {
+        return crate::fork_update_ui::status_message(app);
+    }
     app.updates_rt.updater.as_ref()?.status_message()
 }
 

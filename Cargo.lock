@@ -9875,6 +9875,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "photocraft-selfupdate"
+version = "0.24.3"
+dependencies = [
+ "rustls",
+ "rustls-rustcrypto",
+ "serde_json",
+ "ureq 3.5.1",
+]
+
+[[package]]
 name = "photocraft-tablet"
 version = "0.24.3"
 dependencies = [
@@ -9955,6 +9965,7 @@ dependencies = [
  "photocraft-plugins",
  "photocraft-raster",
  "photocraft-raw",
+ "photocraft-selfupdate",
  "photocraft-testkit",
  "photocraft-text",
  "photocraft-vector",

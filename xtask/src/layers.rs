@@ -47,6 +47,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("tablet", Class::Standalone),
     // SAM 2 image segmentation (burn); no workspace dependencies, used by `engine-core` behind `ai-select`.
     ("segment", Class::Standalone),
+    // Finds, downloads and installs newer builds from this fork's GitHub releases.
+    ("selfupdate", Class::Standalone),
     ("doc", Class::Layer(1)),
     ("ops", Class::Layer(2)),
     ("paint", Class::Layer(2)),

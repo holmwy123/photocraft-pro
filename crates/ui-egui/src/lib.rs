@@ -42,6 +42,8 @@ pub mod gpu_status;
 mod gpu_tests {
     mod full_res_preview;
 }
+#[cfg(not(target_arch = "wasm32"))]
+mod fork_update_ui;
 mod history_keys;
 pub mod home_recent_ui;
 pub mod i18n;
