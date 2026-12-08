@@ -211,6 +211,19 @@ pub enum PolarMode {
 
 /// A filter and its parameters, in Photoshop's dialog units (pixels,
 /// percent, degrees, levels 0–255).
+/// The blur Smart Sharpen removes (Photoshop's Remove menu).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SharpenRemove {
+    /// Sharpen against a Gaussian blur: an unsharp mask.
+    #[default]
+    Gaussian,
+    /// Sharpen against a lens (disc) blur: finer edges, less halo than Gaussian at the same radius.
+    Lens,
+    /// Sharpen against a motion blur along `angle` degrees.
+    Motion { angle: f32 },
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "filter", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum FilterParams {
@@ -248,11 +261,12 @@ pub enum FilterParams {
         radius: f32,
         threshold: f32,
     },
-    /// Amount %, radius px, noise reduction % (basic: Gaussian unsharp).
+    /// Amount %, radius px, noise reduction %, and the blur it removes (Gaussian, Lens or Motion).
     SmartSharpen {
         amount: f32,
         radius: f32,
         reduce_noise: f32,
+        remove: SharpenRemove,
     },
     HighPass {
         radius: f32,
@@ -881,7 +895,7 @@ pub fn kernel(params: &FilterParams, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f
         }
         FilterParams::SurfaceBlur { radius, threshold } => blur::surface(src, out, ctx, *radius, *threshold),
         FilterParams::UnsharpMask { amount, radius, threshold } => sharpen::unsharp(src, out, ctx, *amount, *radius, *threshold),
-        FilterParams::SmartSharpen { amount, radius, reduce_noise } => sharpen::smart(src, out, ctx, *amount, *radius, *reduce_noise),
+        FilterParams::SmartSharpen { amount, radius, reduce_noise, remove } => sharpen::smart(src, out, ctx, *amount, *radius, *reduce_noise, *remove),
         FilterParams::HighPass { radius } => sharpen::high_pass(src, out, ctx, *radius),
         FilterParams::AddNoise { amount, distribution, monochromatic, seed } => noise::add(src, out, ctx, *amount, *distribution, *monochromatic, *seed),
         FilterParams::Median { radius } => noise::median(src, out, *radius, None),

@@ -180,11 +180,18 @@ fn fltr_for(k: &Known, p: &J) -> Result<Option<Descriptor>, String> {
         "Embs" => d.with("Angl", pi(p, "angle", 135.0)).with("Hght", pi(p, "height", 3.0)).with("Amnt", pi(p, "amount", 100.0)),
         SMART_SHARPEN => {
             // The engine's defaults and ranges (it clamps the same way when rendering).
-            d.with("useLegacy", Value::Boolean(false))
+            let d = d
+                .with("useLegacy", Value::Boolean(false))
                 .with("Amnt", unit(b"#Prc", pf(p, "amount", 100.0).clamp(1.0, 500.0)))
                 .with("Rds ", unit(b"#Pxl", pf(p, "radius", 1.0).clamp(0.1, 64.0)))
-                .with("noiseReduction", unit(b"#Prc", pf(p, "reduceNoise", 10.0).clamp(0.0, 100.0)))
-                .with("blur", enumv("blurType", "GsnB"))
+                .with("noiseReduction", unit(b"#Prc", pf(p, "reduceNoise", 10.0).clamp(0.0, 100.0)));
+            match p.get("remove").and_then(J::as_str) {
+                Some("lens") => d.with("blur", enumv("blurType", "lensBlur")),
+                Some("motion") => {
+                    d.with("blur", enumv("blurType", "MtnB")).with("Angl", Value::Integer(pf(p, "angle", 0.0).round().clamp(-360.0, 360.0) as i32))
+                }
+                _ => d.with("blur", enumv("blurType", "GsnB")),
+            }
         }
         // Photoshop stores whole pixels and levels.
         "DstS" => {

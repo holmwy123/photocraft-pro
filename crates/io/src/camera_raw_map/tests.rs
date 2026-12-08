@@ -420,3 +420,19 @@ fn unsupported_or_malformed_exports_report_errors() {
     let wrong = Descriptor::new("filterFX").with("filterID", Value::Integer(1));
     assert!(export_item(&json!({TEMPLATE_KEY: to_hex(&wrong.to_bytes())})).is_err());
 }
+
+/// Camera Raw 16 stores its filter as id 2613 with the same develop keys: it opens editable,
+/// and a re-save keeps its own id rather than taking the newer one.
+#[test]
+fn camera_raw_16_entries_open_and_keep_their_id() {
+    let mut item = source_item();
+    set(&mut item, "filterID", Value::Integer(2613));
+    let mut settings = get_desc(&item, "Fltr").unwrap().clone();
+    set(&mut settings, "CrVe", Value::Text(UnicodeString::new_nul("16.4")));
+    set(&mut item, "Fltr", Value::Descriptor(settings));
+    let filter = filter_from_item(&item);
+    assert_eq!(filter.command, COMMAND);
+    let written = item_for_filter(&filter).unwrap();
+    assert_eq!(int(&written, "filterID"), Some(2613));
+    assert_eq!(get_desc(&written, "Fltr"), get_desc(&item, "Fltr"));
+}

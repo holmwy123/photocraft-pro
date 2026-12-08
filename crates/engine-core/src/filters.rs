@@ -119,6 +119,11 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
             amount: f(p, "amount", 100.0).clamp(1.0, 500.0),
             radius: f(p, "radius", 1.0).clamp(0.1, 64.0),
             reduce_noise: f(p, "reduceNoise", 10.0).clamp(0.0, 100.0),
+            remove: match p.get("remove").and_then(serde_json::Value::as_str) {
+                Some("lens") => photocraft_algo::SharpenRemove::Lens,
+                Some("motion") => photocraft_algo::SharpenRemove::Motion { angle: f(p, "angle", 0.0).clamp(-360.0, 360.0) },
+                _ => photocraft_algo::SharpenRemove::Gaussian,
+            },
         },
         "filter.other.highPass" => FilterParams::HighPass { radius: f(p, "radius", 10.0).clamp(0.1, 1000.0) },
         "filter.noise.addNoise" => FilterParams::AddNoise {
@@ -514,7 +519,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.sharpen.smartSharpen",
             "Smart Sharpen…",
             ["Filter", "Sharpen"],
-            r##"{"amount":1..500=100,"radius":0.1..64=1,"reduceNoise":0..100=10}"##
+            r##"{"amount":1..500=100,"radius":0.1..64=1,"reduceNoise":0..100=10,"remove":"gaussian|lens|motion"="gaussian","angle":-360..360=0}"##
         ),
         filter_cmd!(
             "filter.noise.addNoise",

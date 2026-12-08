@@ -107,7 +107,7 @@ fn all_filters() -> Vec<FilterParams> {
         FilterParams::RadialBlur { amount: 30.0, method: RadialMethod::Zoom, quality: RadialQuality::Good, center_x: 0.3, center_y: 0.6 },
         FilterParams::SurfaceBlur { radius: 3.0, threshold: 20.0 },
         FilterParams::UnsharpMask { amount: 150.0, radius: 1.5, threshold: 2.0 },
-        FilterParams::SmartSharpen { amount: 100.0, radius: 1.0, reduce_noise: 20.0 },
+        FilterParams::SmartSharpen { amount: 100.0, radius: 1.0, reduce_noise: 20.0, remove: crate::SharpenRemove::Gaussian },
         FilterParams::HighPass { radius: 3.0 },
         FilterParams::AddNoise { amount: 25.0, distribution: Distribution::Gaussian, monochromatic: false, seed: 3 },
         FilterParams::AddNoise { amount: 25.0, distribution: Distribution::Uniform, monochromatic: true, seed: 3 },

@@ -38,15 +38,46 @@ pub(crate) fn unsharp(src: &Image, out: Rect, ctx: &Ctx, amount: f32, radius: f3
     exact::run(src, out, ctx, amount, radius, threshold, &photocraft_raster::Interrupt::NONE).unwrap_or_default()
 }
 
-pub(crate) fn smart(src: &Image, out: Rect, ctx: &Ctx, amount: f32, radius: f32, reduce_noise: f32) -> Vec<f32> {
+pub(crate) fn smart(src: &Image, out: Rect, ctx: &Ctx, amount: f32, radius: f32, reduce_noise: f32, remove: crate::SharpenRemove) -> Vec<f32> {
     let k = amount / 100.0;
     let nr = (reduce_noise / 100.0).clamp(0.0, 1.0);
-    with_blur(src, out, ctx, radius, |o, b| {
+    let combine = |o: f32, b: f32| {
         let d = o - b;
         // Suppress small (noise-level) differences.
         let keep = 1.0 - nr * (-(d.abs() * 40.0)).exp();
         o + k * d * keep
-    })
+    };
+    match remove {
+        crate::SharpenRemove::Gaussian => with_blur(src, out, ctx, radius, combine),
+        crate::SharpenRemove::Lens => {
+            // a flat (box) kernel the width of the lens blur's disc
+            let r = radius.max(0.5).round() as usize;
+            let w = 2 * r + 1;
+            let flat = vec![1.0 / w as f32; w];
+            let blurred = conv_sep(src, out, &flat, &flat, ctx.alpha);
+            combine_with(src, out, ctx, &blurred, combine)
+        }
+        crate::SharpenRemove::Motion { angle } => {
+            let blurred = crate::blur::motion(src, out, ctx, angle, radius * 2.0);
+            combine_with(src, out, ctx, &blurred, combine)
+        }
+    }
+}
+
+/// `f(original, blurred)` per colour channel of `out` (alpha left alone).
+fn combine_with(src: &Image, out: Rect, ctx: &Ctx, blurred: &[f32], mut f: impl FnMut(f32, f32) -> f32) -> Vec<f32> {
+    let mut res = src.crop(out);
+    let n = src.ch;
+    let cc = if ctx.alpha { n - 1 } else { n };
+    for (px, bl) in res.chunks_exact_mut(n).zip(blurred.chunks_exact(n)) {
+        if ctx.alpha && px[n - 1] <= 0.0 {
+            continue;
+        }
+        for c in 0..cc {
+            px[c] = f(px[c], bl[c]);
+        }
+    }
+    res
 }
 
 pub(crate) fn high_pass(src: &Image, out: Rect, ctx: &Ctx, radius: f32) -> Vec<f32> {
