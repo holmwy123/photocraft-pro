@@ -703,7 +703,7 @@ fn canvas_controls(
         }
         drawn |= crate::frame_tool::task_bar::show(ui, app, bar_area);
         // The image bar is the fallback: a pass where another bar drew (one that ended in it, say) shows none.
-        if !drawn {
+        if !drawn && !crate::tools::selection_task_bar::draw(app, ui, bar_area) {
             crate::tools::place_action_bar::draw(app, ui, bar_area);
         }
     }
