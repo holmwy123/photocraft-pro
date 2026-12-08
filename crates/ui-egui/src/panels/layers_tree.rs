@@ -413,6 +413,10 @@ impl LayerTree for PhotoLayers {
             .map(|key| crate::i18n::fmt(tl!("Not rendered: this adjustment ({key}) is kept as imported."), &[("key", key)]))
             .or_else(|| self.missing_fonts.contains(id).then(|| tl!("This layer uses a font that is not installed.").to_string()));
         info.thumb_loads_selection = !info.background;
+        // A group shows a small folder glyph where other layers show a thumbnail, as Photoshop does;
+        // the row keeps the thumbnail height so the list stays even. A group with a mask keeps its
+        // thumbnail row, which is where the mask thumbnail and its clicks live.
+        info.thumbnail = !(info.kind == LayerKind::Group && info.masks.is_empty());
         info
     }
 
