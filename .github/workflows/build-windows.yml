@@ -37,7 +37,7 @@ jobs:
           restore-keys: windows-release-
 
       - name: Build
-        run: cargo build --release --locked -p photocraft
+        run: cargo build --release --locked -p photocraft --features photocraft/ai-select
 
       - name: Collect the app
         shell: bash
