@@ -293,6 +293,7 @@ fn label_override(key: &str) -> Option<&'static str> {
         "gpuBackend" => "Graphics: GPU Backend and GPU Adapter",
         "openInCameraRaw" => "Open in RAW Develop",
         "photoshopNames" => "Use Photoshop Feature Names",
+        "overlayHalo" => "Dark Halo Under Canvas Lines",
         "autoSaveToFile" => "Automatically Save Documents to Their Own File",
         "autoThumbnails" => "Thumbnails for New Long Form Videos",
         "thumbnailDir" => "Thumbnail Folder",

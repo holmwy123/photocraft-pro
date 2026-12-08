@@ -291,6 +291,29 @@ fn app_sizes() -> &'static Arc<AppSizes> {
 
 /// The root values PhotoCraft gives the runtime before the theme, mode, scale and direction: the
 /// contrast, size and sizes a theme's tokens resolve under.
+/// `def` with the canvas overlays' halo pinned transparent in both modes (kept per theme, so the
+/// token cache resolves each once).
+fn halo_free(def: &Arc<craft::theme::ThemeDef>) -> Arc<craft::theme::ThemeDef> {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    type Defs = HashMap<(String, u32), Arc<craft::theme::ThemeDef>>;
+    static CACHE: Mutex<Option<Defs>> = Mutex::new(None);
+    let key = (def.id.as_str().to_owned(), def.version);
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let map = cache.get_or_insert_with(HashMap::new);
+    if let Some(d) = map.get(&key) {
+        return Arc::clone(d);
+    }
+    let mut d = (**def).clone();
+    for pins in [&mut d.pins.light, &mut d.pins.dark, &mut d.high_contrast.light, &mut d.high_contrast.dark] {
+        pins.colors.insert(craft::theme::ColorToken::OverlayHalo, craft::theme::Rgba::TRANSPARENT);
+        pins.refs.remove(&craft::theme::ColorToken::OverlayHalo);
+    }
+    let d = Arc::new(d);
+    map.insert(key, Arc::clone(&d));
+    d
+}
+
 fn base_root() -> RootEnv {
     let mut root = RootEnv::new();
     root.sizes = Arc::clone(app_sizes());
@@ -406,9 +429,18 @@ impl Framework {
             self.host = Arc::new(build_host(&self.sections, lang, self.files.as_ref()));
         }
         let rtl = i18n::framework_i18n().from_code(lang).is_some_and(|l| i18n::framework_i18n().rtl(l));
-        let root = match theme.library() {
-            Some(def) => base_root().library_theme(Arc::clone(def)),
-            None => base_root().theme(theme.id().clone()),
+        let root = if session.prefs().interface.overlay_halo {
+            match theme.library() {
+                Some(def) => base_root().library_theme(Arc::clone(def)),
+                None => base_root().theme(theme.id().clone()),
+            }
+        } else {
+            // PhotoCraft Pro: canvas lines without their dark halo, as Photoshop draws them
+            let def = theme.library().cloned().or_else(|| craft::theme::builtins().iter().find(|t| t.id == *theme.id()).cloned().map(Arc::new));
+            match def {
+                Some(def) => base_root().library_theme(halo_free(&def)),
+                None => base_root().theme(theme.id().clone()),
+            }
         };
         let mut root = root
             .mode(if theme.is_dark() { ModeChoice::Dark } else { ModeChoice::Light })
