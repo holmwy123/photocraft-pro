@@ -11,6 +11,7 @@ mod action_history;
 mod actions_record;
 pub mod adjust_params;
 pub mod allocation;
+pub mod auto_thumbnails;
 pub mod brush_defs;
 pub mod build_info;
 mod canvas_geom;

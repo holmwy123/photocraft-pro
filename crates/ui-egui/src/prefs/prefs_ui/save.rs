@@ -42,6 +42,8 @@ pub fn tick(app: &mut PhotocraftApp, ctx: &egui::Context, now: Instant) {
     }
     autosave(app, now);
     auto_save_to_file(app, ctx, now);
+    #[cfg(not(target_arch = "wasm32"))]
+    auto_thumbnails(app, ctx);
     if let Some(at) = [save_at, app.autosave.deadline()].into_iter().flatten().min() {
         ctx.request_repaint_after(at.saturating_duration_since(now));
     }
@@ -341,5 +343,46 @@ fn history_log(app: &mut PhotocraftApp) {
     }
     if !text.is_empty() {
         let _ = append(&hl.file_path, &text);
+    }
+}
+
+/// PhotoCraft Pro: once per launch, make thumbnails for the new Long Form video folders
+/// (`fileHandling.autoThumbnails`) on a worker thread, then say what was made in the status line.
+#[cfg(not(target_arch = "wasm32"))]
+fn auto_thumbnails(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    type Slot = std::sync::Arc<std::sync::Mutex<Option<Result<Vec<std::path::PathBuf>, String>>>>;
+    let key = egui::Id::unique("pro.autoThumbnails");
+    match ctx.data(|d| d.get_temp::<Slot>(key)) {
+        None => {
+            let slot: Slot = Default::default();
+            ctx.data_mut(|d| d.insert_temp(key, slot.clone()));
+            let prefs = app.session.prefs().file_handling.auto_thumbnails.clone();
+            if !prefs.enabled {
+                return;
+            }
+            let ctx = ctx.clone();
+            let _ = std::thread::Builder::new().name("auto-thumbnails".into()).spawn(move || {
+                let r = photocraft_engine::auto_thumbnails::run(&prefs);
+                if let Ok(mut s) = slot.lock() {
+                    *s = Some(r);
+                }
+                ctx.request_repaint();
+            });
+        }
+        Some(slot) => {
+            let Some(r) = slot.lock().ok().and_then(|mut s| s.take()) else { return };
+            match r {
+                Ok(made) if !made.is_empty() => {
+                    let names: Vec<String> = made.iter().filter_map(|p| p.file_stem().map(|n| n.to_string_lossy().into_owned())).collect();
+                    app.ui.status = format!("New thumbnail(s) set up: {}", names.join(", "));
+                    app.ui.status_error = false;
+                }
+                Ok(_) => {}
+                Err(e) => {
+                    app.ui.status = format!("Thumbnails: {e}");
+                    app.ui.status_error = true;
+                }
+            }
+        }
     }
 }
