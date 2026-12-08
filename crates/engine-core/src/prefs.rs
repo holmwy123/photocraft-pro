@@ -388,9 +388,6 @@ pub struct Interface {
     /// objects in a large document stay visible (Photoshop's Clip Thumbnails to Layer Bounds; #4281).
     pub clip_thumbnails_to_layer_bounds: bool,
     pub show_tooltips: bool,
-    /// Name features as Photoshop does (Camera Raw Filter, Camera Raw Defaults). Off shows
-    /// PhotoCraft's own names (RAW Develop Filter, RAW Defaults). English interface only.
-    pub photoshop_names: bool,
     /// Move tool drags show only the layer's outline and an arrow, leaving its pixels in place
     /// until release. Off (the default), the pixels follow the pointer live inside the outline.
     pub show_bounding_box_when_dragging_layer: bool,
@@ -468,7 +465,6 @@ impl Default for Interface {
             show_menu_colors: true,
             clip_thumbnails_to_layer_bounds: false,
             show_tooltips: true,
-            photoshop_names: true,
             show_bounding_box_when_dragging_layer: false,
             system_title_bar: false,
             show_file_name_in_title: true,
@@ -662,7 +658,7 @@ pub struct FileHandling {
     /// `autosave_minutes` while it has unsaved changes, when that file holds the whole document
     /// (a PSD, say). Never asks for a name: a document without its own file is left alone.
     pub auto_save_to_file: bool,
-    /// PhotoCraft Pro: a thumbnail document for each new Long Form video folder, made at launch.
+    /// PhotoCraft Pro: a thumbnail document for each new video folder, made at launch.
     pub auto_thumbnails: crate::auto_thumbnails::AutoThumbnails,
     /// Open a file with no ICC profile as untagged even when its EXIF ColorSpace tag says sRGB.
     pub ignore_exif_profile_tag: bool,

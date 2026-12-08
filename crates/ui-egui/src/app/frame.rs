@@ -58,7 +58,6 @@ impl PhotocraftApp {
         // automation client here too.
         self.automation_input = WindowHost::of(ctx).injected_pass();
         i18n::set_current(i18n::Lang::from_pref(&self.session.prefs().interface.language));
-        i18n::set_photoshop_names(self.session.prefs().interface.photoshop_names);
         // Caps Lock once per frame: the state injected input holds (`ui.capsLock`), else the OS's
         // (`Services::caps_lock`); the canvas cursor block needs it before the frame renders.
         // `None` (Wayland/web) keeps `false`.

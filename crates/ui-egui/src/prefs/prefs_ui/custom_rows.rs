@@ -40,6 +40,7 @@ const RENDERING_MODE: &str = "performance.renderingMode";
 const USE_GPU: &str = "performance.useGpu";
 const GPU_BACKEND: &str = "performance.gpuBackend";
 const GPU_ADAPTER: &str = "performance.gpuAdapter";
+pub(super) const AUTO_THUMBNAILS: &str = "fileHandling.autoThumbnails";
 const SCRATCH_DISKS: &str = "scratchDisks.disks";
 const APPEARANCE_MODE: &str = "interface.appearanceMode";
 const LIGHT_THEME: &str = "interface.lightTheme";
@@ -123,6 +124,7 @@ impl CustomSettings<PrefPages> for PrefsCustom {
             RAW_XMP_SIDECARS => raw_xmp_sidecars_row(ui, draft),
             GPU_BACKEND => self.gpu_rows(ui, draft),
             SCRATCH_DISKS => scratch_disks_row(ui, draft),
+            AUTO_THUMBNAILS => auto_thumbnails_row(ui, draft),
             "fileHandling.recentFiles" | "type.favoriteFonts" => self.clear_row(ui, key, draft),
             "tools.pressureCurve" => pressure_curve_row(ui, draft),
             "tools.tabletInput" => tablet_input_row(ui, draft),
@@ -643,6 +645,54 @@ fn rendering_mode_row(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
 }
 
 /// Per disk a checkbox and a path, an Add disk button, and the warning when the scratch directory reports no free space.
+/// Preferences › File Handling › Thumbnails for New Video Folders: an on/off switch, the list of
+/// channel folders, the folder levels and name filters, and where the documents go.
+fn auto_thumbnails_row(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
+    let key = |k: &str| format!("{AUTO_THUMBNAILS}.{k}");
+    let on: bool = draft.get(&key("enabled")).unwrap_or(false);
+    let mut next = on;
+    Checkbox::new(Bind::bound(&mut next)).label(tl!("Make a thumbnail document for each new video folder")).id_salt("thumbs-enabled").show(ui);
+    if next != on {
+        draft.set(&key("enabled"), &next);
+    }
+    Text::new(tl!("Add the folders that hold one folder per channel. Nothing is made until one is added.")).show(ui);
+    let roots: Vec<String> = draft.get(&key("roots")).unwrap_or_default();
+    let mut remove = None;
+    for i in 0..roots.len() {
+        Row::new().show(ui, |ui, _| {
+            PathSetting::new(tl!("Channel folder"), &format!("{AUTO_THUMBNAILS}.roots[{i}]"), draft, craft::host::PickRequest::folder("thumbnail-channels"))
+                .show(ui);
+            if Button::new(tl!("Remove")).id_salt(("thumbs-remove", i)).show(ui).clicked() {
+                remove = Some(i);
+            }
+        });
+    }
+    if let Some(i) = remove {
+        let mut roots = roots.clone();
+        roots.remove(i);
+        draft.set(&key("roots"), &roots);
+    }
+    if Button::new(tl!("Add channel folder")).show(ui).clicked() {
+        let mut roots = roots.clone();
+        roots.push(String::new());
+        draft.set(&key("roots"), &roots);
+    }
+    for (field, label) in [
+        ("clipsFolder", tl!("Folder inside each channel (empty: the channel itself)")),
+        ("section", tl!("Only sections whose name contains (empty: all)")),
+        ("skip", tl!("Skip video folders whose name contains (empty: none)")),
+    ] {
+        let now: String = draft.get(&key(field)).unwrap_or_default();
+        let mut typed = now.clone();
+        TextField::new(label, Bind::bound(&mut typed)).id_salt(("thumbs", field)).show(ui);
+        if typed != now {
+            draft.set(&key(field), &typed);
+        }
+    }
+    PathSetting::new(tl!("Thumbnail folder (empty: in the video folder)"), &key("thumbnailDir"), draft, craft::host::PickRequest::folder("thumbnails"))
+        .show(ui);
+}
+
 fn scratch_disks_row(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
     let disks: Vec<Value> = draft.get(SCRATCH_DISKS).unwrap_or_default();
     for (i, disk) in disks.iter().enumerate() {

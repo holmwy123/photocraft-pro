@@ -360,38 +360,6 @@ thread_local! {
     static CURRENT: Cell<Lang> = const { Cell::new(Lang::EN) };
 }
 
-// Whether English labels use Photoshop's feature names ([`photoshop_name`]); the shell sets it
-// once per frame from Preferences › Interface › Use Photoshop Feature Names. Per thread, as the
-// drawing language is.
-thread_local! {
-    static PHOTOSHOP_NAMES: Cell<bool> = const { Cell::new(true) };
-}
-
-pub fn set_photoshop_names(on: bool) {
-    PHOTOSHOP_NAMES.set(on);
-}
-
-/// PhotoCraft's own feature names and the names Photoshop users know them by. Longest first, so a
-/// name that contains another is replaced whole.
-const PHOTOSHOP_NAMES_MAP: [(&str, &str); 2] = [("RAW Develop", "Camera Raw"), ("RAW Defaults", "Camera Raw Defaults")];
-
-/// `s` with Photoshop's feature names when the preference is on. Each changed label is built once
-/// and kept for the rest of the run: the set of labels is fixed, so the cache stays small.
-pub fn photoshop_name(s: &str) -> &str {
-    if !PHOTOSHOP_NAMES.get() || !PHOTOSHOP_NAMES_MAP.iter().any(|(own, _)| s.contains(own)) {
-        return s;
-    }
-    static CACHE: LazyLock<std::sync::Mutex<HashMap<String, &'static str>>> = LazyLock::new(Default::default);
-    let Ok(mut cache) = CACHE.lock() else { return s };
-    if let Some(done) = cache.get(s) {
-        return done;
-    }
-    let renamed = PHOTOSHOP_NAMES_MAP.iter().fold(s.to_owned(), |out, (own, theirs)| out.replace(own, theirs));
-    let leaked: &'static str = Box::leak(renamed.into_boxed_str());
-    cache.insert(s.to_owned(), leaked);
-    leaked
-}
-
 /// Set the UI language for drawing (the shell calls this once per frame from the preference), so
 /// widgets can translate without every call site carrying a language around.
 pub fn set_current(lang: Lang) {
@@ -499,25 +467,18 @@ pub fn t(s: &str) -> &str {
 
 /// Translate an English UI string; unknown strings come back unchanged.
 pub fn tr(lang: Lang, s: &str) -> &str {
-    let out = lang.i18n().t(lang.lang, s);
-    if lang.code().starts_with("en") { photoshop_name(out) } else { out }
+    lang.i18n().t(lang.lang, s)
 }
 
 /// Like [`tr`], for an English string that needs a disambiguating `context`.
 pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
-    let out = lang.i18n().tc(lang.lang, context, s);
-    if lang.code().starts_with("en") { photoshop_name(out) } else { out }
+    lang.i18n().tc(lang.lang, context, s)
 }
 
 /// A string keyed by its command id, falling back to the translation of the English `label`. Only
 /// PhotoCraft's own `@id` rows count ([`own_id`]).
 pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
-    if own_id(lang, id, label) {
-        let out = lang.i18n().tid(lang.lang, id, label);
-        if lang.code().starts_with("en") { photoshop_name(out) } else { out }
-    } else {
-        tr(lang, label)
-    }
+    if own_id(lang, id, label) { lang.i18n().tid(lang.lang, id, label) } else { tr(lang, label) }
 }
 
 /// Whether `lang` has PhotoCraft's own `@id` row for `id` ([`Lang::owns`]: command ids are each
@@ -585,18 +546,3 @@ mod tests;
 
 #[cfg(test)]
 mod live_tests;
-
-#[cfg(test)]
-mod photoshop_names_tests {
-    use super::*;
-
-    #[test]
-    fn english_labels_follow_the_photoshop_names_setting() {
-        set_photoshop_names(true);
-        assert!(tr(Lang::EN, "RAW Develop Filter…").starts_with("Camera Raw"), "on: Photoshop's name");
-        set_photoshop_names(false);
-        assert!(tr(Lang::EN, "RAW Develop Filter…").starts_with("RAW Develop"), "off: PhotoCraft's own name");
-        set_photoshop_names(true);
-        assert_eq!(tr(Lang::EN, "Levels…"), "Levels…", "labels without a renamed feature are untouched");
-    }
-}

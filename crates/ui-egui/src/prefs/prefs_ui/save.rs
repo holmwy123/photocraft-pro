@@ -346,7 +346,7 @@ fn history_log(app: &mut PhotocraftApp) {
     }
 }
 
-/// PhotoCraft Pro: once per launch, make thumbnails for the new Long Form video folders
+/// PhotoCraft Pro: once per launch, make thumbnails for the new video folders
 /// (`fileHandling.autoThumbnails`) on a worker thread, then say what was made in the status line.
 #[cfg(not(target_arch = "wasm32"))]
 fn auto_thumbnails(app: &mut PhotocraftApp, ctx: &egui::Context) {

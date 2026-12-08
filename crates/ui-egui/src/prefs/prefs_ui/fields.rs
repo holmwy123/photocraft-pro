@@ -205,6 +205,7 @@ pub(super) fn rules(ctx: &egui::Context) -> Vec<SettingRule> {
     // whole-number row does not.
     tweak(&mut rules, "rawDefaults.resolution", |r| r.custom());
     tweak(&mut rules, RECENT_FONTS, |r| r.custom());
+    tweak(&mut rules, super::custom_rows::AUTO_THUMBNAILS, |r| r.custom());
     for path in ["guidesGridAndSlices.gridlineEvery", "guidesGridAndSlices.subdivisions"] {
         tweak(&mut rules, path, |r| r.custom());
     }
@@ -292,13 +293,9 @@ fn label_override(key: &str) -> Option<&'static str> {
         // The Graphics block draws its own heading, the backend and the adapter; the label is what the search reads.
         "gpuBackend" => "Graphics: GPU Backend and GPU Adapter",
         "openInCameraRaw" => "Open in RAW Develop",
-        "photoshopNames" => "Use Photoshop Feature Names",
         "overlayHalo" => "Dark Halo Under Canvas Lines",
         "autoSaveToFile" => "Automatically Save Documents to Their Own File",
-        "autoThumbnails" => "Thumbnails for New Long Form Videos",
-        "thumbnailDir" => "Thumbnail Folder",
-        "clipsFolder" => "Video Clips Folder",
-        "root" => "Channels Folder",
+        "autoThumbnails" => "Thumbnails for New Video Folders",
         "openAsSmartObject" => "Open as Smart Object",
         "writeXmpSidecars" => "Sidecars",
         "workflowPreset" => "Preset",
