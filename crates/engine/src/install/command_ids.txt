@@ -294,6 +294,9 @@ path.setOperation
 select.quick
 select.object
 select.subject
+ai.models
+ai.downloadModel
+ai.unload
 select.refineEdge
 select.focusArea
 layer.removeBackground

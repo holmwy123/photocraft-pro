@@ -10,6 +10,7 @@
 mod action_history;
 mod actions_record;
 pub mod adjust_params;
+pub mod ai_select;
 pub mod allocation;
 pub mod auto_thumbnails;
 pub mod brush_defs;

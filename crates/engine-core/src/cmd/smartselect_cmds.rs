@@ -580,10 +580,34 @@ fn no_sampled_pixels(doc: &Document, layer: Option<LayerId>, all_layers: bool, a
 }
 
 /// `select.object` with `"point"`: the Object Finder's object under the point (cached).
+/// Object Selection through the AI model (a background job): the object under a click, or in a
+/// dragged rectangle, cut out by SAM 2.1. `None` from the model (nothing there) leaves the
+/// selection alone.
+fn object_ai(s: &mut Session, p: &Value, prompt_for: impl FnOnce(Rect) -> crate::ai_select::Prompt) -> Result<Value> {
+    let all_layers = b(p, "sampleAllLayers", false);
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let (doc, layer, selection_mode) = (std::sync::Arc::clone(&d.doc), d.active_layer, mode(p, "replace"));
+    let prompt = prompt_for(doc.bounds());
+    crate::jobs::run(
+        s,
+        "Object Selection",
+        false,
+        move |ctx| {
+            ctx.progress(0.2, "Cutting it out");
+            let canvas = doc.bounds();
+            with_doc_sampler(&doc, layer, all_layers, |smp, _| crate::ai_select::segment(smp, canvas, &prompt))
+        },
+        move |s, region: Option<Region>| apply(s, "Object Selection", region.as_ref(), selection_mode),
+    )
+}
+
 fn object_at_point(s: &mut Session, p: &Value, (x, y): (f32, f32)) -> Result<Value> {
     let all_layers = b(p, "sampleAllLayers", false);
     let d = s.active().ok_or(EngineError::NoDocument)?;
     check_sampled_pixels(&d.doc, d.active_layer, all_layers, Rect::from_xywh(x.floor() as i32, y.floor() as i32, 1, 1))?;
+    if b(p, "ai", true) && crate::ai_select::ready() {
+        return object_ai(s, p, |_| crate::ai_select::Prompt { inside: vec![(x, y)], outside: Vec::new() });
+    }
     let target = sampled_target(&d.doc, d.active_layer, all_layers);
     let canvas = d.doc.bounds();
     let region = match s.object_finder().lookup(&d.doc, target, x, y) {
@@ -646,6 +670,9 @@ fn object_selection(s: &mut Session, p: &Value) -> Result<Value> {
         return Ok(json!({ "selected": selected, "changed": false }));
     }
     check_sampled_pixels(&d.doc, d.active_layer, all_layers, rect)?;
+    if b(p, "ai", true) && crate::ai_select::ready() {
+        return object_ai(s, p, |canvas| crate::ai_select::prompt_from_rect(rect, canvas));
+    }
     let canvas = d.doc.bounds();
     let found = find_object_in_rect(&d.doc, d.active_layer, all_layers, rect);
     apply(s, "Object Selection", object_edge(canvas, p, found.as_ref()).as_deref(), mode(p, "replace"))
@@ -676,9 +703,41 @@ impl SubjectCache {
     }
 }
 
+/// Select Subject through the AI model: the classical pass finds where the subject is, SAM 2.1
+/// cuts it out, and the model's result is kept when it agrees with the classical one at all.
+/// A background job (the model is large); falls back to the classical result if the model
+/// disagrees or fails.
+fn select_subject_ai(s: &mut Session, p: &Value, all_layers: bool) -> Result<Value> {
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let (doc, layer, selection_mode) = (std::sync::Arc::clone(&d.doc), d.active_layer, mode(p, "replace"));
+    crate::jobs::run(
+        s,
+        "Select Subject",
+        false,
+        move |ctx| {
+            ctx.progress(0.1, "Finding the subject");
+            let canvas = doc.bounds();
+            let found = with_doc_sampler(&doc, layer, all_layers, |smp, doc| subject::select_subject(smp, doc.bounds()));
+            let Some(found) = found else { return Ok(None) };
+            ctx.progress(0.4, "Cutting it out");
+            let refined = crate::ai_select::prompt_from_region(&found, canvas)
+                .and_then(|prompt| with_doc_sampler(&doc, layer, all_layers, |smp, _| crate::ai_select::segment(smp, canvas, &prompt).ok().flatten()));
+            // The model's cut is kept when it is of the same thing the classical pass found.
+            Ok(Some(match refined {
+                Some(r) if crate::ai_select::agreement(&r, &found, canvas) >= 0.35 => r,
+                _ => found,
+            }))
+        },
+        move |s, region: Option<Region>| apply(s, "Select Subject", region.as_ref(), selection_mode),
+    )
+}
+
 fn select_subject(s: &mut Session, p: &Value) -> Result<Value> {
     // The selected layer's pixels; the composite only when no pixel layer is selected.
     let all_layers = b(p, "sampleAllLayers", false);
+    if b(p, "ai", true) && crate::ai_select::ready() {
+        return select_subject_ai(s, p, all_layers);
+    }
     let d = s.active().ok_or(EngineError::NoDocument)?;
     // What `with_doc_sampler` samples: the active layer's pixels, else the composite.
     let target = d.active_layer.filter(|id| !all_layers && d.doc.layer(*id).and_then(Layer::surface).is_some());
@@ -901,7 +960,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "select.object",
             "Object Selection",
             [],
-            r##"{"rect":[x,y,w,h] | "point":[x,y],"mode":"replace|add|subtract|intersect"="replace","sampleAllLayers":bool=false,"hardEdge":bool=true,"recordEmptyArea":bool=false} (point: the Object Finder's object under the point, as hovering previews it; hardEdge off: a softer rim, up to one pixel further out on the left and top and two on the right and bottom; recordEmptyArea: a rect where the sampled layer has no pixels answers changed: false and records an "Object Selection" History step that leaves the selection as it is instead of the error, as the tool's drag does)"##,
+            r##"{"rect":[x,y,w,h] | "point":[x,y],"mode":"replace|add|subtract|intersect"="replace","sampleAllLayers":bool=false,"hardEdge":bool=true,"recordEmptyArea":bool=false,"ai":bool=true} (ai: cut the object out with the AI model when it is downloaded, see ai.downloadModel; point: the Object Finder's object under the point, as hovering previews it; hardEdge off: a softer rim, up to one pixel further out on the left and top and two on the right and bottom; recordEmptyArea: a rect where the sampled layer has no pixels answers changed: false and records an "Object Selection" History step that leaves the selection as it is instead of the error, as the tool's drag does)"##,
             has_doc,
             object_selection
         ),
@@ -909,7 +968,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "select.subject",
             "Subject",
             ["Select"],
-            r##"{"sampleAllLayers":bool=false,"mode":"replace|add|subtract|intersect"="replace"} (samples the selected layer; the composite when no pixel layer is selected)"##,
+            r##"{"sampleAllLayers":bool=false,"mode":"replace|add|subtract|intersect"="replace","ai":bool=true} (samples the selected layer; the composite when no pixel layer is selected; ai: cut the subject out with the AI model when it is downloaded, see ai.downloadModel)"##,
             has_doc,
             select_subject
         ),

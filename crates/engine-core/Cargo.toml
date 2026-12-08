@@ -10,6 +10,9 @@ workspace = true
 [features]
 # Exposes the allocation failpoints (`allocation::fail_next_for_test`) to other engine crates' tests; only dev-dependencies turn it on.
 failpoints = []
+# AI selection (SAM 2.1): Select Subject and Object Selection cut the object out with the model
+# once its checkpoint is downloaded. Off, the commands say it is not in the build.
+ai-select = ["dep:photocraft-segment", "photocraft-segment/gpu", "photocraft-segment/cpu", "photocraft-segment/download"]
 
 [dependencies]
 craft-tracked = { workspace = true }
@@ -33,6 +36,7 @@ chrono = { workspace = true, features = ["clock"] }
 web-time = { workspace = true }
 photocraft-paint = { workspace = true }
 photocraft-algo = { workspace = true }
+photocraft-segment = { workspace = true, optional = true }
 photocraft-text = { workspace = true }
 photocraft-vector = { workspace = true }
 photocraft-io = { workspace = true }

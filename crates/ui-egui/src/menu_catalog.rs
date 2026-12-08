@@ -563,6 +563,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Select"], "Subject", None, "select.subject"),
     (&["Select"], "Sky", None, "select.sky"),
     (&["Select"], "Select and Mask…", None, "select.selectAndMask"),
+    (&["Select"], "Download AI Selection Model…", None, "ai.downloadModel"),
     (&["Select"], "---", None, "---"),
     (&["Select", "Modify"], "Border…", None, "select.modify.border"),
     (&["Select", "Modify"], "Smooth…", None, "select.modify.smooth"),

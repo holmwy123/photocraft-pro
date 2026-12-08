@@ -112,6 +112,14 @@ Files copied into `corpus/` by hand (tiff, exr, raw) must be MIT, BSD or CC0.
 | Path | Title | Author | Source | License |
 |---|---|---|---|---|
 | `crates/engine/tests/fixtures/atn/v12-commands.atn` | Independently encoded ATN version-12 parser fixture (Gaussian Blur, Levels, Select All, Make Layer; 404 bytes, sha256 `451958b686da9aab45e65ae902c86333b7149d72021c21904e3aae8e39eb77cb`), copied from the PSD crate's fixtures, which now live in craft-libs' `craft-psd` | PhotoCraft contributors (@yoriswind) | Original synthetic test data | MIT OR Apache-2.0 |
+| `crates/segment/tests/fixtures/sam2_small_random.safetensors` | SAM 2 test fixture | PhotoCraft contributors | Original work: random weights for a reduced SAM 2.1 configuration (`gen_fixtures.py`, torch seed 0); no released weights | MIT OR Apache-2.0 |
+| `crates/segment/tests/fixtures/sam2_small_image_io.safetensors` | SAM 2 test fixture | PhotoCraft contributors | Original work: inputs and the outputs of Meta's SAM 2 reference code (commit 2b90b9f5ceec, Apache-2.0) for the random weights above | MIT OR Apache-2.0 |
+| `crates/segment/tests/fixtures/gen_fixtures.py` | SAM 2 test fixture | PhotoCraft contributors | Original work: the generator of the two fixtures above | MIT OR Apache-2.0 |
+| `crates/segment/tests/fixtures/sam2_small_video_io.safetensors` | SAM 2 test fixture | PhotoCraft contributors | Original work: five synthetic frames, clicks, and the masks of Meta's SAM 2 video predictor (commit 2b90b9f5ceec, Apache-2.0) for the random weights above | MIT OR Apache-2.0 |
+| `crates/segment/tests/fixtures/sam2_small_subset.pt` | SAM 2 test fixture | PhotoCraft contributors | Original work: three of the random fixture weights saved with `torch.save`, as the released checkpoints are | MIT OR Apache-2.0 |
+| `crates/segment/tests/fixtures/gen_video_fixture.py` | SAM 2 test fixture | PhotoCraft contributors | Original work: the generator of the video fixture | MIT OR Apache-2.0 |
+| `crates/segment/src/{nn,decoder,hiera,prompt,sam,memory,tracker}.rs` | SAM 2.1 model port (image encoder, prompt encoder, mask decoder, memory, tracking) | Meta Platforms, Inc. and affiliates (SAM 2); PhotoCraft contributors (Rust port) | Ported from https://github.com/facebookresearch/sam2 (commit 2b90b9f5ceec); notice kept in each file header, files marked as changed | Apache-2.0 (Copyright (c) Meta Platforms, Inc. and affiliates) |
+| SAM 2.1 weights (`sam2.1_hiera_{tiny,small,base_plus,large}.pt`), downloaded by the user's app, not bundled | SAM 2.1 segmentation weights | Meta Platforms, Inc. and affiliates | `https://dl.fbaipublicfiles.com/segment_anything_2/092824/`; checked by loading as a SAM 2 checkpoint (no published checksum) | Apache-2.0 |
 
 ## Embedded-vector editor source
 
