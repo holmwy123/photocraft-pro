@@ -1956,7 +1956,6 @@ dependencies = [
 [[package]]
 name = "craft-layers"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a602ff4692de25f9d13b8bec0e285877f984a5fc#a602ff4692de25f9d13b8bec0e285877f984a5fc"
 dependencies = [
  "craft-behavior",
  "craft-i18n",

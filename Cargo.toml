@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
+# A patched copy of a craft-libs crate, built as that dependency rather than as our own crate.
+exclude = ["vendor/craft-layers"]
 default-members = ["crates/*", "apps/photocraft", "apps/photocraft-cli", "xtask"]
 
 [workspace.package]
@@ -352,6 +354,10 @@ opt-level = "z"
 opt-level = 3
 
 # Keep the complete egui family and native event bridge on reviewed fork commits.
+
+[patch."https://github.com/storytold/craft-libs"]
+# Our Photoshop-look copy of the Layers panel (vendor/craft-layers/Cargo.toml says why).
+craft-layers = { path = "vendor/craft-layers" }
 
 [patch.crates-io]
 krilla = { git = "https://github.com/storytold/craft-libs", rev = "a602ff4692de25f9d13b8bec0e285877f984a5fc" }

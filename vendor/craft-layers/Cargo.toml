@@ -1,0 +1,27 @@
+# A copy of craft-libs' craft-layers at rev a602ff4 (MIT OR Apache-2.0), patched in for
+# Photoshop-look changes to the Layers panel. Its tests stay upstream.
+[package]
+name = "craft-layers"
+description = "The Layers panel for Craft apps over the app's layer tree: rows, thumbnails, blend and lock rows, the filter bar and the panel options."
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+publish = false
+
+[lib]
+test = false
+
+[features]
+suite = ["screen-testing", "craft-ui/suite"]
+default = []
+screen-testing = ["craft-ui/testing"]
+
+[dependencies]
+craft-behavior = { git = "https://github.com/storytold/craft-libs", rev = "a602ff4692de25f9d13b8bec0e285877f984a5fc" }
+craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "a602ff4692de25f9d13b8bec0e285877f984a5fc" }
+craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "a602ff4692de25f9d13b8bec0e285877f984a5fc" }
+craft-theme = { git = "https://github.com/storytold/craft-libs", rev = "a602ff4692de25f9d13b8bec0e285877f984a5fc" }
+craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "a602ff4692de25f9d13b8bec0e285877f984a5fc" }
+egui = { version = "0.37", default-features = false }
+serde = { version = "1", features = ["derive"] }
