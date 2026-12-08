@@ -63,11 +63,11 @@ jobs:
           choco install innosetup -y --no-progress > /dev/null
           cat > installer.iss <<'ISS'
           [Setup]
-          AppName=PhotoCraft
+          AppName=PhotoCraft Pro
           AppVersion=build-${{ github.run_number }}
           AppId={{PhotoCraft-Pro}
-          DefaultDirName={autopf}\PhotoCraft
-          DefaultGroupName=PhotoCraft
+          DefaultDirName={autopf}\PhotoCraft Pro
+          DefaultGroupName=PhotoCraft Pro
           PrivilegesRequired=lowest
           OutputDir=out
           OutputBaseFilename=photocraft-build-${{ github.run_number }}-setup
@@ -77,12 +77,12 @@ jobs:
           [Files]
           Source: "dist\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
           [Icons]
-          Name: "{group}\PhotoCraft"; Filename: "{app}\photocraft.exe"
-          Name: "{autodesktop}\PhotoCraft"; Filename: "{app}\photocraft.exe"; Tasks: desktopicon
+          Name: "{group}\PhotoCraft Pro"; Filename: "{app}\photocraft.exe"
+          Name: "{autodesktop}\PhotoCraft Pro"; Filename: "{app}\photocraft.exe"; Tasks: desktopicon
           [Tasks]
           Name: "desktopicon"; Description: "Create a desktop shortcut"
           [Run]
-          Filename: "{app}\photocraft.exe"; Description: "Start PhotoCraft"; Flags: nowait postinstall skipifsilent
+          Filename: "{app}\photocraft.exe"; Description: "Start PhotoCraft Pro"; Flags: nowait postinstall skipifsilent
           ISS
           sed -i 's/^          //' installer.iss
           "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" installer.iss
