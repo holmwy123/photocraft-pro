@@ -654,6 +654,10 @@ pub struct FileHandling {
     pub autosave_minutes: u32,
     /// Offer to reopen recovered documents at launch.
     pub recover_on_launch: bool,
+    /// PhotoCraft Pro: save the active document back to its own file in the background every
+    /// `autosave_minutes` while it has unsaved changes, when that file holds the whole document
+    /// (a PSD, say). Never asks for a name: a document without its own file is left alone.
+    pub auto_save_to_file: bool,
     /// Open a file with no ICC profile as untagged even when its EXIF ColorSpace tag says sRGB.
     pub ignore_exif_profile_tag: bool,
     /// PDF import resolution in DPI; the document keeps it so the page's print size is preserved.
@@ -712,6 +716,7 @@ impl Default for FileHandling {
             autosave: true,
             autosave_minutes: 10,
             recover_on_launch: true,
+            auto_save_to_file: true,
             ignore_exif_profile_tag: false,
             pdf_dpi: 300.0,
             pdf_first_page: 0,

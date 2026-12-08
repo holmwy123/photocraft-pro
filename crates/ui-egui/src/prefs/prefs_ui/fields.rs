@@ -293,6 +293,7 @@ fn label_override(key: &str) -> Option<&'static str> {
         "gpuBackend" => "Graphics: GPU Backend and GPU Adapter",
         "openInCameraRaw" => "Open in RAW Develop",
         "photoshopNames" => "Use Photoshop Feature Names",
+        "autoSaveToFile" => "Automatically Save Documents to Their Own File",
         "openAsSmartObject" => "Open as Smart Object",
         "writeXmpSidecars" => "Sidecars",
         "workflowPreset" => "Preset",

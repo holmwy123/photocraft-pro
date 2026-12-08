@@ -41,6 +41,7 @@ pub fn tick(app: &mut PhotocraftApp, ctx: &egui::Context, now: Instant) {
         app.prefs_rt.gpu_style = Some(style);
     }
     autosave(app, now);
+    auto_save_to_file(app, ctx, now);
     if let Some(at) = [save_at, app.autosave.deadline()].into_iter().flatten().min() {
         ctx.request_repaint_after(at.saturating_duration_since(now));
     }
@@ -261,6 +262,41 @@ fn autosave(app: &mut PhotocraftApp, now: Instant) {
         {
             autosave_failed(app, failed);
         }
+    }
+}
+
+/// PhotoCraft Pro: File Handling › Automatically Save Documents to Their Own File. Every autosave
+/// interval, the active document is saved back to its own file (as File › Save does, so a file
+/// another app changed still asks first) when it has unsaved changes and that file holds the whole
+/// document. It waits while a button is held, a dialog or save is open, or a save is running, so
+/// it never lands in the middle of a stroke or a transform.
+fn auto_save_to_file(app: &mut PhotocraftApp, ctx: &egui::Context, now: Instant) {
+    let fh = &app.session.prefs().file_handling;
+    let Some(interval) = (fh.auto_save_to_file).then(|| interval_for_minutes(prefs::nearest_autosave_minutes(fh.autosave_minutes))).flatten() else {
+        return;
+    };
+    let key = egui::Id::unique("pro-auto-save-to-file");
+    let last = ctx.data(|d| d.get_temp::<Instant>(key));
+    let Some(last) = last else {
+        ctx.data_mut(|d| d.insert_temp(key, now));
+        return;
+    };
+    if now.saturating_duration_since(last) < interval {
+        ctx.request_repaint_after(interval.saturating_sub(now.saturating_duration_since(last)));
+        return;
+    }
+    let due = app.session.active().is_some_and(|d| d.is_dirty() && d.path.as_deref().is_some_and(|p| photocraft_engine::file_cmds::holds_at(&d.doc, p)));
+    if !due {
+        ctx.data_mut(|d| d.insert_temp(key, now));
+        return;
+    }
+    let busy = ctx.input(|i| i.pointer.any_down()) || app.dialog_open() || app.save_options_open() || !app.jobs.saves.is_empty();
+    if busy {
+        return;
+    }
+    ctx.data_mut(|d| d.insert_temp(key, now));
+    if let Err(e) = crate::menus::invoke(app, ctx, "file.save", serde_json::json!({})) {
+        autosave_failed(app, e);
     }
 }
 
