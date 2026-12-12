@@ -20,14 +20,18 @@
 //! State is the open dialog's clipping display (`HostedAdjustDialog::clipping`): the Levels panel reports an
 //! Alt-drag on its black or white Input slider into it and clears it when the drag ends, and automation can set
 //! it as the dialog's `clipping` field. OK never sees it: it is not a parameter of the adjustment.
+//!
+//! The Curves dialog shows the same display while its Show Clipping box is ticked and the black or
+//! white end point of a curve is being dragged: a sample at or beyond a curve's end point input is
+//! flattened to that end's output, the composite curve applied after the channel's.
 
 use craft::behavior::CanvasView;
 use craft::behavior::kurbo::Point;
 use craft::imaging::ui::adjust::LevelsClip;
 use egui::{Color32, Mesh, TextureOptions, pos2};
 use photocraft_color::{ColorMode, SampleType};
-use photocraft_compose::adjust::{levels_float, levels_q};
-use photocraft_doc::adjust::{LevelsChannel, ToneSpace};
+use photocraft_compose::adjust::{curve_lut_mode, levels_float, levels_q};
+use photocraft_doc::adjust::{CurvePoint, LevelsChannel, ToneSpace};
 use photocraft_doc::{Adjustment, DocId, LayerContent, LayerId};
 use photocraft_geom::Rect;
 use photocraft_raster::Surface;
@@ -64,6 +68,9 @@ pub type Thresholds = [(Option<u16>, Option<u16>); 3];
 /// The [`Thresholds`] of the Levels `adj` in a document of `depth`. None for anything but Levels
 /// in the RGB channel space (which Grayscale documents use too).
 pub fn thresholds(adj: &Adjustment, depth: SampleType) -> Option<Thresholds> {
+    if let Adjustment::Curves { master, per_channel, space: ToneSpace::Rgb, pencil, .. } = adj {
+        return Some(curves_thresholds(master, per_channel, *pencil));
+    }
     let Adjustment::Levels { master, per_channel, space: ToneSpace::Rgb, .. } = adj else { return None };
     let quantum = photocraft_compose::adjustment_quantum(depth);
     let at = |ch: &LevelsChannel, k: u16| classify(master, ch, f32::from(k) / 65535.0, quantum);
@@ -74,6 +81,36 @@ pub fn thresholds(adj: &Adjustment, depth: SampleType) -> Option<Thresholds> {
         let white = (at(ch, u16::MAX).1).then(|| first_true(|k| at(ch, k).1));
         (black, white)
     }))
+}
+
+/// A curve's end point inputs (0..1), black then white: the identity's 0 and 1 for an empty curve.
+fn curve_ends(points: &[CurvePoint]) -> (f32, f32) {
+    let inputs = points.iter().map(|p| p.input).filter(|v| v.is_finite());
+    let lo = inputs.clone().fold(f32::INFINITY, f32::min);
+    let hi = inputs.fold(f32::NEG_INFINITY, f32::max);
+    if lo.is_finite() && hi.is_finite() { (lo, hi) } else { (0.0, 1.0) }
+}
+
+/// Which ends a Curves adjustment clips a sample `v` (0..1) of one channel to: at or beyond the
+/// channel curve's end point inputs, or once through it, at or beyond the composite curve's.
+pub fn classify_curves(master_ends: (f32, f32), channel_ends: (f32, f32), channel_lut: &[f32], v: f32) -> (bool, bool) {
+    let last = channel_lut.len().saturating_sub(1);
+    let through = channel_lut.get((v.clamp(0.0, 1.0) * last as f32).round() as usize).copied().unwrap_or(v);
+    (v <= channel_ends.0 || through <= master_ends.0, v >= channel_ends.1 || through >= master_ends.1)
+}
+
+/// [`Thresholds`] of an RGB Curves adjustment (the channel curves are taken as rising, as the
+/// display's per-block extremes need).
+fn curves_thresholds(master: &[CurvePoint], per_channel: &[Vec<CurvePoint>; 3], pencil: bool) -> Thresholds {
+    let m = curve_ends(master);
+    std::array::from_fn(|c| {
+        let lut = curve_lut_mode(&per_channel[c], pencil);
+        let ends = curve_ends(&per_channel[c]);
+        let at = |k: u16| classify_curves(m, ends, &lut, f32::from(k) / 65535.0);
+        let black = (at(0).0).then(|| last_true(|k| at(k).0));
+        let white = (at(u16::MAX).1).then(|| first_true(|k| at(k).1));
+        (black, white)
+    })
 }
 
 /// The largest key where `f` holds, given it holds at 0 and stops holding at most once.
@@ -218,7 +255,7 @@ struct Request {
 /// Whether a Levels dialog is open. A Smart Filter's Levels edits the filter, not the layer's pixels, so
 /// it has no display (`adjust_preview` keeps it off the layer path too).
 fn dialog(app: &PhotocraftApp) -> Option<&crate::adjust_dialog::OpenAdjust> {
-    crate::adjust_dialog::open_value(app).filter(|open| open.kind == "levels" && open.smart_filter.is_none())
+    crate::adjust_dialog::open_value(app).filter(|open| matches!(open.kind.as_str(), "levels" | "curves") && open.smart_filter.is_none())
 }
 
 /// What the canvas shows of an open Levels dialog's clipping display, for the document area's version
@@ -235,7 +272,7 @@ fn request(app: &PhotocraftApp, idx: usize) -> Option<Request> {
     let open = dialog(app)?;
     let end = crate::adjust_dialog::hosted(app, open.id)?.clipping()?;
     let params = crate::adjust_dialog::open_params(app)?;
-    if app.session.active_index() != Some(idx) || crate::adjust_preview::targets_channel(app, idx, "levels", &params) {
+    if app.session.active_index() != Some(idx) || crate::adjust_preview::targets_channel(app, idx, &open.kind, &params) {
         return None;
     }
     let st = app.session.documents().get(idx)?;
@@ -246,7 +283,7 @@ fn request(app: &PhotocraftApp, idx: usize) -> Option<Request> {
     if !matches!(st.doc.layer(target).map(|l| &l.content), Some(LayerContent::Raster(_))) {
         return None;
     }
-    let adj = photocraft_engine::adjust_params::from_params("levels", &params, None, st.doc.mode).ok()?;
+    let adj = photocraft_engine::adjust_params::from_params(&open.kind, &params, None, st.doc.mode).ok()?;
     Some(Request { end, adj, doc: st.doc.clone(), revision: st.revision, target })
 }
 

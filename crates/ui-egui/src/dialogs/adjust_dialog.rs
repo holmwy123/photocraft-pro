@@ -742,6 +742,7 @@ fn build_setup(app: &mut PhotocraftApp, kind: &str, target: &ToneTarget, mode: C
         tone: None,
         stale: false,
         reported_clipping: Arc::new(Mutex::new(None)),
+        curves_show_clipping: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         curves_current: (kind == "curves").then(|| app.session.presets().curves_preset.clone()).flatten(),
     }
 }

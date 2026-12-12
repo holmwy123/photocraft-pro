@@ -530,3 +530,32 @@ fn the_display_never_reaches_the_document() {
         assert_eq!(commit(Some(end)), plain, "{end}: OK commits only the levels");
     }
 }
+
+/// Curves: a sample at or past a curve's end point input is flattened there, so moving the black
+/// end in clips more shadows and moving the white end in clips more highlights; the composite
+/// curve's ends clip after the channel's.
+#[test]
+fn curves_clip_at_their_end_points() {
+    let pt = |input: f32, output: f32| CurvePoint { input, output };
+    let line = || vec![pt(0.0, 0.0), pt(1.0, 1.0)];
+    let curves = |master: Vec<CurvePoint>, ch: Vec<CurvePoint>| Adjustment::Curves {
+        master,
+        per_channel: [ch.clone(), line(), line()],
+        space: ToneSpace::Rgb,
+        black: Vec::new(),
+        pencil: false,
+    };
+    let at = |a: &Adjustment| thresholds(a, SampleType::U8).unwrap()[0];
+    let plain = at(&curves(line(), line()));
+    let black_in = at(&curves(line(), vec![pt(0.3, 0.0), pt(1.0, 1.0)]));
+    let white_in = at(&curves(line(), vec![pt(0.0, 0.0), pt(0.7, 1.0)]));
+    assert!(black_in.0.unwrap() > plain.0.unwrap(), "more shadows clip");
+    assert!(white_in.1.unwrap() < plain.1.unwrap(), "more highlights clip");
+    let via_master = at(&curves(vec![pt(0.3, 0.0), pt(1.0, 1.0)], line()));
+    assert!(via_master.0.unwrap() > plain.0.unwrap(), "the composite curve's black end clips the channel too");
+    // the classification agrees with the threshold either side of it
+    let k = black_in.0.unwrap();
+    let lut = photocraft_compose::adjust::curve_lut(&[pt(0.3, 0.0), pt(1.0, 1.0)]);
+    assert!(classify_curves((0.0, 1.0), (0.3, 1.0), &lut, f32::from(k) / 65535.0).0);
+    assert!(!classify_curves((0.0, 1.0), (0.3, 1.0), &lut, f32::from(k.saturating_add(200)) / 65535.0).0);
+}

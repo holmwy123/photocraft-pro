@@ -249,6 +249,8 @@ pub struct EditorSetup {
     pub reported_clipping: Arc<std::sync::Mutex<Option<LevelsClip>>>,
     /// The curve preset the Curves dialog has selected (#14379); `None` is the Default curve, with no preset to delete.
     pub curves_current: Option<String>,
+    /// The Curves dialog's Show Clipping box, shared across the per-pass setup clones like `reported_clipping`.
+    pub curves_show_clipping: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Default for EditorSetup {
@@ -262,6 +264,7 @@ impl Default for EditorSetup {
             tone: None,
             stale: false,
             reported_clipping: Arc::new(std::sync::Mutex::new(None)),
+            curves_show_clipping: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             curves_current: None,
         }
     }
@@ -300,6 +303,49 @@ fn curves_preset_menu(ui: &mut Ui, setup: &EditorSetup) -> Option<CurvesPresetAs
 
 fn reset_legacy_toggle(value: BrightnessContrast, previous_legacy: bool, reset: bool) -> BrightnessContrast {
     if reset && value.legacy != previous_legacy { BrightnessContrast::new(0.0, 0.0, value.legacy) } else { value }
+}
+
+/// The shown channel's curve's black and white end points, `[input, output]`.
+fn shown_ends(curves: &ToneCurves, channel: usize) -> Option<([f32; 2], [f32; 2])> {
+    let pts = curves.curves.get(channel)?.points()?;
+    Some((*pts.first()?, *pts.last()?))
+}
+
+/// Which end a drag shows the clipping of, with Show Clipping on: the end point that just moved,
+/// then the same end for as long as the button is held; nothing once it is released.
+pub(crate) fn curves_clip_end(
+    show: bool,
+    held: bool,
+    before: Option<([f32; 2], [f32; 2])>,
+    after: Option<([f32; 2], [f32; 2])>,
+    previous: Option<LevelsClip>,
+) -> Option<LevelsClip> {
+    if !show || !held {
+        return None;
+    }
+    match (before, after) {
+        (Some(b), Some(a)) if b.0 != a.0 => Some(LevelsClip::Shadows),
+        (Some(b), Some(a)) if b.1 != a.1 => Some(LevelsClip::Highlights),
+        _ => previous,
+    }
+}
+
+/// The Curves dialog's Show Clipping box, and the clipping display it drives while an end point is dragged.
+fn curves_clipping(ui: &mut Ui, setup: &EditorSetup, before: Option<([f32; 2], [f32; 2])>, after: Option<([f32; 2], [f32; 2])>, cx: &mut AdjustDialogCx<'_>) {
+    use std::sync::atomic::Ordering;
+    let mut show = setup.curves_show_clipping.load(Ordering::Relaxed);
+    let shown = craft::ui::choice::Checkbox::new(Bind::given(show)).label(tl!("Show Clipping").to_string()).show(ui);
+    if let Some(&value) = shown.events.value() {
+        show = value;
+        setup.curves_show_clipping.store(show, Ordering::Relaxed);
+    }
+    let held = ui.input(|i| i.pointer.primary_down());
+    let Ok(mut previous) = setup.reported_clipping.lock() else { return };
+    let next = curves_clip_end(show, held, before, after, *previous);
+    if next != *previous {
+        *previous = next;
+        *cx.clipping = next;
+    }
 }
 
 /// Shows the editor of `kind` over `value` for one pass.
@@ -346,6 +392,8 @@ fn show(kind: &str, setup: &EditorSetup, ui: &mut Ui, value: &mut AdjustValue, c
             // The Preset gear at the top of the dialog, where the reference puts it right of the
             // Preset dropdown (#9221 adds that row); the Properties panel has no preset menu.
             let preset = context.is_dialog().then(|| curves_preset_menu(ui, setup)).flatten();
+            let shown = *cx.channel;
+            let before = shown_ends(curves, shown);
             let mut panel = CurvesPanel::new("Curves", Bind::bound(&mut *curves), setup.channels.clone())
                 .histograms(&setup.histograms)
                 .sampler(values::curve_sampler)
@@ -365,6 +413,11 @@ fn show(kind: &str, setup: &EditorSetup, ui: &mut Ui, value: &mut AdjustValue, c
                 panel = panel.pickers_unavailable();
             }
             let out = panel.show(ui);
+            if context.is_dialog() {
+                // a channel switch is not an end point moving
+                let after = if *cx.channel == shown { shown_ends(curves, shown) } else { None };
+                curves_clipping(ui, setup, before.filter(|_| after.is_some()), after, cx);
+            }
             let mut edit = out.edit.map(|curves| AdjustValue::Curves { curves });
             // The panel reports the other mode's icon and leaves the conversion to the engine.
             if let Some(mode) = out.mode {
@@ -587,6 +640,19 @@ mod tests {
     use super::values::{ValueCx, from_params};
     use super::*;
     use photocraft_doc::ColorMode;
+
+    /// With Show Clipping on, moving the black end shows shadows and the white end highlights, the
+    /// display stays on that end while the button is held, and goes when it is released or the box is off.
+    #[test]
+    fn show_clipping_follows_the_end_point_dragged() {
+        let ends = |b: f32, w: f32| Some(([b, 0.0], [w, 255.0]));
+        let still = ends(0.0, 255.0);
+        assert_eq!(curves_clip_end(true, true, still, ends(20.0, 255.0), None), Some(LevelsClip::Shadows));
+        assert_eq!(curves_clip_end(true, true, still, ends(0.0, 230.0), None), Some(LevelsClip::Highlights));
+        assert_eq!(curves_clip_end(true, true, still, still, Some(LevelsClip::Shadows)), Some(LevelsClip::Shadows), "held");
+        assert_eq!(curves_clip_end(true, false, still, still, Some(LevelsClip::Shadows)), None, "released");
+        assert_eq!(curves_clip_end(false, true, still, ends(20.0, 255.0), None), None, "box off");
+    }
 
     /// The `kind` tag is the key `set_json_field` replaces and the name `KINDS` lists: every kind's value carries its own.
     #[test]
