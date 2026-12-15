@@ -6,6 +6,8 @@
 > (SIL Open Font License 1.1); the font itself is not embedded. The nightly files below still show
 > the original drawing.
 
+> The letters are nudged 4 units right and 4 up from the box centre (translate in `photocraft.svg` and `photocraft-small.svg`), so at the taskbar sizes (24 and 32 px) their margins are even on every side and the heavy left stem does not pull the pair left.
+
 A **nine-tailed kitsune with a brow diamond**: an engraving portrait, seated, looking back at the
 viewer, in the Crafting Apps' owl-template framing (full-bleed field, head and body filling the
 tile, tails running off the edges).
