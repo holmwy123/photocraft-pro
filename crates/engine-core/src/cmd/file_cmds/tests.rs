@@ -3933,8 +3933,8 @@ fn folder_listing_takes_every_format_photocraft_opens() {
     for name in ["a.cr3", "IMG_0001.CR3", "a.orf", "a.raf", "a.rw2", "a.srf", "a.sr2"] {
         assert!(!super::openable_name(name), "{name}");
     }
-    // PhotoCraft does not read AVIF.
-    assert!(!super::openable_name("a.avif"));
+    // The desktop build reads AVIF (craft-video's AV1 decoder, through photocraft-io).
+    assert!(super::openable_name("a.avif"));
 }
 
 /// Save and Close never writes a source in a format other than its own: a Cineon source, which

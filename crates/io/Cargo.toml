@@ -60,6 +60,10 @@ flate2 = { workspace = true }
 # craft-image-codecs already links; naming it adds no crate to the graph.
 png = "0.18"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# AVIF on the desktop: open (craft-video's pure-Rust AV1 decoder, native only: on wasm32 a decoder
+# panic aborts rather than becoming an error) and save (ravif/rav1e, pure Rust). Every build of the
+# app gets both, with no build flag; the web build still has neither.
+photocraft-codecs = { workspace = true, features = ["avif", "avif-decode"] }
 # The SVG fallback font search keeps each font file's character map (already in the tree through usvg).
 ttf-parser = { version = "0.25", default-features = false }
 # PDF import (pdf_import.rs): craft-pdf rasterizes pages in pure Rust; no shared library ships.

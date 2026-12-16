@@ -2835,11 +2835,13 @@ name = "craft-image-codecs"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a602ff4692de25f9d13b8bec0e285877f984a5fc#a602ff4692de25f9d13b8bec0e285877f984a5fc"
 dependencies = [
+ "avif-serialize",
  "craft-dds",
  "craft-heif",
  "craft-jpeg",
  "craft-metadata",
  "craft-tiff",
+ "craft-video",
  "crc32fast",
  "exr",
  "flate2",
@@ -2849,6 +2851,8 @@ dependencies = [
  "image-webp",
  "jpeg-encoder",
  "png 0.18.1",
+ "rav1e",
+ "ravif",
  "rayon",
  "serde_json",
  "thiserror 2.0.21",
@@ -2926,6 +2930,11 @@ dependencies = [
  "egui",
  "serde",
 ]
+
+[[package]]
+name = "craft-media"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=a602ff4692de25f9d13b8bec0e285877f984a5fc#a602ff4692de25f9d13b8bec0e285877f984a5fc"
 
 [[package]]
 name = "craft-menu"
@@ -3544,6 +3553,15 @@ dependencies = [
  "winreg",
  "winsafe",
  "zip 9.5.1",
+]
+
+[[package]]
+name = "craft-video"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=a602ff4692de25f9d13b8bec0e285877f984a5fc#a602ff4692de25f9d13b8bec0e285877f984a5fc"
+dependencies = [
+ "craft-media",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

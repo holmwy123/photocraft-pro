@@ -1228,3 +1228,29 @@ fn dds_writes_the_alpha_channel_as_the_texture_alpha() {
     let img = photocraft_codecs::decode(&r.bytes).expect("decode dds");
     assert!(!img.layout().has_alpha() || img.data().as_chunks::<4>().0.iter().all(|p| p[3] == 255));
 }
+
+/// AVIF opens as well as saves in the desktop build: an image saved as AVIF comes back the same
+/// size and mode, close to the original (AVIF is lossy), and with its transparency.
+#[test]
+fn avif_saves_and_opens_again() {
+    for alpha in [false, true] {
+        let mut d = smooth(ColorMode::Rgb);
+        if alpha {
+            // a transparent left half
+            let s = d.layers[0].surface_mut().unwrap();
+            let r = photocraft_geom::Rect::new(0, 0, 16, 16);
+            let mut v = s.read_region(r);
+            v.chunks_mut(4).for_each(|p| p[3] = 0.0);
+            s.write_region(r, &v);
+        }
+        let r = export(&d, "avif", &ExportOptions::default()).expect("export");
+        let back = import("x.avif", &r.bytes).expect("AVIF opens").document;
+        assert_eq!((back.size, back.mode), (d.size, d.mode));
+        let (a, b) = (d.layers[0].surface().unwrap().read_region(d.bounds()), back.layers[0].surface().unwrap().read_region(d.bounds()));
+        let colour = |v: &[f32]| v.chunks(4).filter(|p| p[3] > 0.5).flat_map(|p| p[..3].to_vec()).collect::<Vec<f32>>();
+        let (ca, cb) = (colour(&a), colour(&b));
+        assert_eq!(ca.len(), cb.len(), "the same pixels are opaque (alpha {alpha})");
+        let mean = ca.iter().zip(&cb).map(|(x, y)| (x - y).abs()).sum::<f32>() / ca.len().max(1) as f32;
+        assert!(mean < 0.03, "mean error {mean} (alpha {alpha})");
+    }
+}
