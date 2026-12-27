@@ -60,4 +60,7 @@ dependencies {
     // (its README). Apache-2.0. Do not enable its prefab C++ glue; android-activity has its own.
     implementation("androidx.games:games-activity:4.4.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
+    // games-activity brings Kotlin's old jdk7/jdk8 stdlib parts beside the newer stdlib that already
+    // holds them; one version for all of them avoids duplicate classes.
+    implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
 }
