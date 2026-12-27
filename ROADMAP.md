@@ -119,6 +119,13 @@ Also shipped: Traditional Chinese, Russian (every dynamic label, [notes](docs/lo
 
 Detail and the next releases: [docs/roadmap.md](docs/roadmap.md).
 
+
+## Later ideas (Pro)
+
+Not scheduled; to try some day.
+
+- **Android, phone-on-a-monitor concept.** Build PhotoCraft for Android (it is Rust on egui/wgpu, which both run there) and try it in Android's desktop mode (Samsung DeX or stock desktop windowing): phone plugged into a monitor, the desktop interface on the big screen with a mouse and keyboard, so no touch redesign is needed. Optionally the phone's own screen becomes a control pad (shortcut buttons, sliders for brush size or exposure) driving the app through the automation interface. Work: an APK build and CI job, Android's file picker in place of the desktop dialogs. PhotoCraft is the easier first target.
+
 ## Progress log
 
 | Date | Entry |
