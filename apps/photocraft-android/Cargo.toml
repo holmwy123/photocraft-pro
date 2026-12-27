@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "PhotoCraft for Android: the editor as a native library (NativeActivity) that the Gradle project in android/ packs into an APK"
+description = "PhotoCraft for Android: the editor as a native library (started by GameActivity) that the Gradle project in android/ packs into an APK"
 
 [lib]
 # Android loads the app as a shared library (android.app.lib_name in the manifest).
@@ -28,9 +28,11 @@ photocraft-io = { workspace = true }
 photocraft-ui-egui = { workspace = true }
 # The Android activity handle eframe takes (the workspace patches in its winit fork); pinned like
 # the desktop app's.
-winit = { version = "=0.30.13", default-features = false, features = ["android-native-activity"] }
+winit = { version = "=0.30.13", default-features = false, features = ["android-game-activity"] }
 craft = { workspace = true, features = ["ui"] }
-eframe = { workspace = true, features = ["wgpu", "android-native-activity"] }
+# GameActivity rather than NativeActivity: screen-reader support (eframe's accesskit) and the
+# on-screen keyboard work only with it.
+eframe = { workspace = true, features = ["wgpu", "android-game-activity"] }
 egui = { workspace = true }
 log = { workspace = true }
 # Log lines and panics in logcat (Android Studio's Logcat window). MIT OR Apache-2.0.

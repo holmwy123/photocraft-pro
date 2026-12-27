@@ -1,6 +1,6 @@
 //! PhotoCraft for Android.
 //!
-//! The same editor as the desktop app, started from Android's NativeActivity: Android loads this
+//! The same editor as the desktop app, started from Android's GameActivity (the AndroidX games library): Android loads this
 //! library (`libphotocraft_android.so`) and calls [`android::android_main`]. The Gradle project in
 //! `android/` builds it with cargo-ndk and packs it into an APK; see `android/README.md`.
 //!

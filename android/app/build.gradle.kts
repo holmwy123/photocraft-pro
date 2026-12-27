@@ -1,4 +1,5 @@
-// PhotoCraft for Android. There is no Java or Kotlin: the app is the Rust library
+// PhotoCraft for Android. There is no Java or Kotlin of our own: the activity is AndroidX's
+// GameActivity (a library) and the app is the Rust library
 // apps/photocraft-android, which `cargoBuild` compiles with cargo-ndk into src/main/jniLibs before
 // every build. Requirements: README.md beside this project.
 
@@ -53,3 +54,10 @@ val cargoBuild by tasks.registering(Exec::class) {
 }
 
 tasks.named("preBuild") { dependsOn(cargoBuild) }
+
+dependencies {
+    // The activity that loads the library: the version android-activity 0.6 is written for
+    // (its README). Apache-2.0. Do not enable its prefab C++ glue; android-activity has its own.
+    implementation("androidx.games:games-activity:4.4.0")
+    implementation("androidx.appcompat:appcompat:1.7.1")
+}

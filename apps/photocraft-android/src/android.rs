@@ -11,9 +11,9 @@ use winit::platform::android::activity::AndroidApp;
 
 use crate::files::AndroidFiles;
 
-/// Called by Android's NativeActivity (through android-activity) on its own thread once the
-/// library is loaded.
-// SAFETY: `android_main` is the symbol android-activity's NativeActivity glue looks up and calls
+/// Called by GameActivity (through android-activity) on its own thread once the library is
+/// loaded.
+// SAFETY: `android_main` is the symbol android-activity's GameActivity glue looks up and calls
 // exactly once, with this signature; no other symbol in the program has this name.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

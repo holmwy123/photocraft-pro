@@ -1,9 +1,9 @@
 # PhotoCraft for Android
 
 A native Android build of PhotoCraft Pro: the same editor as the desktop app, compiled from Rust
-into `libphotocraft_android.so` (the crate `apps/photocraft-android`) and started by Android's
-`NativeActivity`. There is no Java or Kotlin code; this Gradle project only packs the library into
-an APK.
+into `libphotocraft_android.so` (the crate `apps/photocraft-android`) and started by AndroidX's
+`GameActivity` (a library). There is no Java or Kotlin code of our own; this Gradle project only
+packs the library into an APK.
 
 Status: an early build. It runs the full desktop interface, which suits a phone in landscape, a
 tablet, or a phone plugged into a monitor in desktop mode (Samsung DeX or Android's desktop
