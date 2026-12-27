@@ -1,0 +1,55 @@
+// PhotoCraft for Android. There is no Java or Kotlin: the app is the Rust library
+// apps/photocraft-android, which `cargoBuild` compiles with cargo-ndk into src/main/jniLibs before
+// every build. Requirements: README.md beside this project.
+
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "ai.storyteller.photocraft"
+    compileSdk = 36
+    ndkVersion = providers.gradleProperty("photocraft.ndkVersion").getOrElse("28.2.13676358")
+
+    defaultConfig {
+        applicationId = "ai.storyteller.photocraft.pro"
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.24.3"
+        ndk { abiFilters += listOf("arm64-v8a") }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            // Signed with the debug key so a release build installs too; use your own key to publish.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("rustJniLibs"))
+}
+
+// The repository root: the Cargo workspace.
+val workspace: File = rootDir.parentFile
+val jniOut = layout.buildDirectory.dir("rustJniLibs")
+
+// Builds the Rust library for 64-bit ARM phones. Always optimised: a debug Rust build of an image
+// editor is too slow to use.
+val cargoBuild by tasks.registering(Exec::class) {
+    group = "build"
+    description = "Builds libphotocraft_android.so with cargo-ndk"
+    workingDir = workspace
+    val ndkDir = android.ndkDirectory
+    environment("ANDROID_NDK_HOME", ndkDir.absolutePath)
+    commandLine(
+        "cargo", "ndk",
+        "--target", "arm64-v8a",
+        "--platform", "29",
+        "--output-dir", jniOut.get().asFile.absolutePath,
+        "build", "--release", "--package", "photocraft-android",
+    )
+}
+
+tasks.named("preBuild") { dependsOn(cargoBuild) }

@@ -1,0 +1,37 @@
+[package]
+name = "photocraft-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "PhotoCraft for Android: the editor as a native library (NativeActivity) that the Gradle project in android/ packs into an APK"
+
+[lib]
+# Android loads the app as a shared library (android.app.lib_name in the manifest).
+crate-type = ["cdylib"]
+
+# Not the workspace lints: those forbid unsafe code, and Android finds the app by an exported
+# symbol (`android_main`), which Rust counts as unsafe. Unsafe code is denied here and allowed on
+# that one function, with a SAFETY comment (a departure from "new crates use the workspace lints").
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# Everything is Android-only, so a desktop `cargo build` of the workspace compiles an empty library.
+[target.'cfg(target_os = "android")'.dependencies]
+photocraft-doc = { workspace = true }
+photocraft-engine = { workspace = true }
+photocraft-format = { workspace = true }
+photocraft-io = { workspace = true }
+photocraft-ui-egui = { workspace = true }
+# The Android activity handle eframe takes (the workspace patches in its winit fork); pinned like
+# the desktop app's.
+winit = { version = "=0.30.13", default-features = false, features = ["android-native-activity"] }
+craft = { workspace = true, features = ["ui"] }
+eframe = { workspace = true, features = ["wgpu", "android-native-activity"] }
+egui = { workspace = true }
+log = { workspace = true }
+# Log lines and panics in logcat (Android Studio's Logcat window). MIT OR Apache-2.0.
+android_logger = "0.15"

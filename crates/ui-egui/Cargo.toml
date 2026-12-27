@@ -60,12 +60,17 @@ web-time = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 photocraft-selfupdate = { workspace = true }
-# `FilePanels::pump_with`: rfd's folder picker and file paths exist on native only. Agents in the
-# open window (`craft::automation::agents`: the link, the launcher's switch, the Agents page) too.
-craft = { workspace = true, features = ["dialogs", "update", "automation-agents"] }
+# Agents in the open window (`craft::automation::agents`: the link, the launcher's switch, the
+# Agents page) exist on native only.
+craft = { workspace = true, features = ["update", "automation-agents"] }
 rayon = { workspace = true }
 # Safe native UI-language APIs (Windows/macOS); no subprocess or web dependency.
 sys-locale = "=0.3.2"
+
+# `FilePanels::pump_with`: rfd's file panels, on the desktop only (rfd has no Android backend;
+# the Android app installs its own `craft::host::Files`, apps/photocraft-android).
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))'.dependencies]
+craft = { workspace = true, features = ["dialogs"] }
 
 # Installed RAM for the GPU memory budget (`gpu_canvas::physical_memory`) and the user's decimal
 # symbol (`i18n::decimal_separator`, a registry read): the safe binding the desktop app already

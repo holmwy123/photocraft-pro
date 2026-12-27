@@ -518,7 +518,7 @@ impl PhotocraftApp {
     /// input of its own to apply: the panels hold the only state. The Save extension policy comes
     /// from Preferences ▸ File Handling: lowercase an upper-case extension when that is on, and
     /// always add the suggested extension to a bare name (the format follows the extension).
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
     pub(crate) fn pump_files(&mut self, parent: &eframe::Frame) {
         let policy = craft::dialogs::service::ExtensionPolicy {
             lowercase: self.session.prefs().file_handling.lowercase_extension,
