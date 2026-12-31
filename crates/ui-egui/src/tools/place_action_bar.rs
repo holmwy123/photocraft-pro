@@ -2,6 +2,7 @@
 //! or whenever a placed/raster layer is active, a floating bar appears below the canvas with quick
 //! action buttons matching Photoshop's Contextual Task Bar:
 //!
+//! 0. PhotoCraft Pro: with a selection, Remove (text button): the Remove fill over it;
 //! 1. Remove background (text button);
 //! 2. Select Subject (quick selection icon);
 //! 3. Free Transform (vector-shape / quad with handles icon);
@@ -182,6 +183,21 @@ fn contents(app: &mut PhotocraftApp, ui: &mut egui::Ui, cx: &mut TaskBarCx<'_>, 
         let can_remove = can_remove_background(app);
         // On Background, Free Transform is greyed.
         let can_transform = not_indexed && !st.doc.is_background(active_id);
+
+        // 0. PhotoCraft Pro: Remove what is selected, filled from its surroundings
+        if st.doc.selection.is_some()
+            && Button::new(tl!("Remove"))
+                .icon(IconSpec::svg(IconId::new("eraser")))
+                .tooltip(tl!("Remove the selected area and fill it from its surroundings"))
+                .enabled(not_indexed)
+                .show(ui)
+                .clicked()
+        {
+            set_active(app);
+            if let Err(e) = app.run("edit.removeSelectedArea", layer_param.clone()) {
+                crate::notices::error(app, e);
+            }
+        }
 
         // 1. Remove background (text button)
         if Button::new(tl!("Remove background")).icon(IconSpec::svg(IconId::new("scissors"))).enabled(can_remove).show(ui).clicked() {

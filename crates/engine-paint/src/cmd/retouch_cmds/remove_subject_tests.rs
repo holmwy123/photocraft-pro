@@ -51,6 +51,16 @@ fn a_selection_is_removed_with_the_edge_behind_it() {
     assert_eq!(s.active().unwrap().history.undo_label(), Some("Remove Tool"));
     s.execute("select.deselect", json!({})).unwrap();
     assert!(s.execute("paint.remove", json!({"fromSelection": true})).is_err(), "nothing selected: an error, not a no-op");
+    assert!(s.execute("edit.removeSelectedArea", json!({})).is_err(), "the menu command needs a selection too");
+}
+
+/// Edit > Remove Selected Area is the same removal as `fromSelection`.
+#[test]
+fn remove_selected_area_removes_the_selection() {
+    let mut s = scene();
+    s.execute("select.rect", json!({"x": 52, "y": 36, "width": 24, "height": 24})).unwrap();
+    s.execute("edit.removeSelectedArea", json!({})).unwrap();
+    assert!(red(&s, 64, 44) < 0.4 && red(&s, 64, 52) < 0.85, "the block is gone");
 }
 
 /// Remove Subject finds the bright block and removes it in one command: no trace of its colour

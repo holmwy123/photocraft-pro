@@ -437,3 +437,21 @@ pub(super) fn remove_subject(s: &mut Session, p: &Value) -> Result<Value> {
     }
     remove(s, &q)
 }
+
+/// PhotoCraft Pro: `edit.removeSelectedArea` runs where `paint.remove` does and something is selected.
+pub(super) fn selection_enabled(s: &Session) -> std::result::Result<(), String> {
+    enabled(s)?;
+    s.active().filter(|d| d.doc.selection.is_some()).map(|_| ()).ok_or_else(|| "nothing is selected".into())
+}
+
+/// PhotoCraft Pro: Edit > Remove Selected Area. The Remove fill over the selection (grown past its
+/// edge), as the contextual task bar's Remove button runs it.
+pub(super) fn remove_selected_area(s: &mut Session, p: &Value) -> Result<Value> {
+    let mut q = p.clone();
+    if let Some(o) = q.as_object_mut() {
+        o.insert("fromSelection".into(), Value::Bool(true));
+    } else {
+        q = json!({"fromSelection": true});
+    }
+    remove(s, &q)
+}

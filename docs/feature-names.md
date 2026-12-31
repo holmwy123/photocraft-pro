@@ -19,3 +19,5 @@ The catalog cleanup removes 136 dormant rows for branded composer labels, PDF pr
 ## Remove Subject (PhotoCraft Pro)
 
 Edit ▸ Remove Subject (`edit.removeSubject`) and the button on the Remove tool's options bar: our own plain description of what it does, finding the main subject and filling it from its surroundings. It makes no pixels with a model: the subject's outline comes from Select Subject, and the fill copies texture from the image, with edges that line up across the hole drawn straight through first (`photocraft_algo::remove_lines`).
+
+Edit ▸ Remove Selected Area (`edit.removeSelectedArea`) and the contextual task bar's **Remove** button with a selection: the same fill over the selected area.

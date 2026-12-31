@@ -368,6 +368,16 @@ pub fn specs() -> Vec<CommandSpec> {
             journal: true,
         },
         CommandSpec {
+            id: "edit.removeSelectedArea",
+            label: "Remove Selected Area",
+            menu: &["Edit"],
+            shortcut: None,
+            params: r#"{"sampleAllLayers":bool=false,"newLayer":bool=false (the fill goes to a new layer above),"grow":px=4 (how far past the selection's edge the removal reaches, 0..64),"layer":id?=active} → {"damage","layer"?} (the Remove fill over the selection, edges behind it carried across; a background job; PhotoCraft Pro)"#,
+            enabled: remove::selection_enabled,
+            run: remove::remove_selected_area,
+            journal: true,
+        },
+        CommandSpec {
             id: "edit.removeSubject",
             label: "Remove Subject",
             menu: &["Edit"],
