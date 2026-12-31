@@ -72,6 +72,7 @@ pub mod rank;
 pub mod redeye;
 mod relight;
 pub mod remove;
+pub mod remove_lines;
 mod render;
 pub mod render2;
 pub mod resample;

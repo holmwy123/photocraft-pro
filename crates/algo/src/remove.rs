@@ -136,6 +136,13 @@ pub fn remove_with(w: usize, h: usize, ch: usize, img: &[f32], hole: &[bool], se
     if count == 0 {
         return Ok(img.to_vec());
     }
+    // edges that line up across the hole are drawn through it first (PhotoCraft Pro), so the
+    // texture fill below keeps them straight
+    let (lined, rest, _) = crate::remove_lines::continue_lines(w, h, ch, img, hole);
+    if !rest.iter().any(|m| *m) {
+        return Ok(lined);
+    }
+    let (img, hole) = (lined.as_slice(), rest.as_slice());
     let thickness = hole_radius(w, h, hole).min(1 << 20) as usize;
     let tile = (8 * thickness).max(MIN_TILE);
     let area = (bx1 - bx0) * (by1 - by0);
