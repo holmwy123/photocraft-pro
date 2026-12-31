@@ -37,13 +37,43 @@ impl PhotocraftApp {
             self.sync_mask_targets();
         }
         self.control = Some(channel);
+        self.drain_assistant(ctx);
+    }
+
+    /// The Assistant panel's requests, on its own channel: they run with the person's authority
+    /// (the panel asks before file writes), not the agents' folders.
+    fn drain_assistant(&mut self, ctx: &egui::Context) {
+        self.assistant.poll();
+        let document = self.document_identity();
+        self.with_assistant_channel(|app, channel| {
+            channel.captures.note_windows(&WindowHost::of(ctx), document);
+            let finished = channel.captures.drain(motion::now(), document);
+            app.finish_captures(channel, finished);
+            let settle = settle_ms(ctx.global_style().animation_time);
+            let gate = app.services.automation_authorize.take();
+            while let Some(req) = channel.next_request() {
+                let reply = crate::control::handle(app, ctx, &req);
+                channel.settle(req, reply, app.document_identity(), settle);
+                app.sync_mask_targets();
+            }
+            app.services.automation_authorize = gate;
+        });
+    }
+
+    /// Runs `f` with the assistant's channel taken out of the app, then puts it back.
+    fn with_assistant_channel(&mut self, f: impl FnOnce(&mut Self, &mut ControlChannel)) {
+        let Some(mut channel) = self.assistant.channel.take() else { return };
+        f(self, &mut channel);
+        if self.assistant.channel.is_none() {
+            self.assistant.channel = Some(channel);
+        }
     }
 
     /// UI phase of a real pass (not a hidden logic tick): record the capture geometry, the
     /// document identity included, and count one settling pass.
     pub(super) fn note_capture_pass(&mut self, ctx: &egui::Context) {
         let document = self.document_identity();
-        if let Some(channel) = self.control.as_mut() {
+        for channel in [self.control.as_mut(), self.assistant.channel.as_mut()].into_iter().flatten() {
             channel.captures.note_windows(&WindowHost::of(ctx), document);
             channel.captures.note_pass();
         }
@@ -60,17 +90,24 @@ impl PhotocraftApp {
         let finished = channel.captures.issue(&WindowHost::of(ctx), motion::now(), document);
         self.finish_captures(&mut channel, finished);
         self.control = Some(channel);
+        self.with_assistant_channel(|app, channel| {
+            let finished = channel.captures.issue(&WindowHost::of(ctx), motion::now(), document);
+            app.finish_captures(channel, finished);
+        });
     }
 
     /// Logic phase: poll while a capture is pending (the transport wakes the UI on arrival, so
     /// nothing else polls; polling every 50 ms made idle apps render at 20 fps). True while a
     /// capture waits to be issued: a hidden host runs no UI pass, so the caller asks for one.
     pub(super) fn poll_captures(&self, ctx: &egui::Context) -> bool {
-        let Some(captures) = self.control.as_ref().map(|channel| &channel.captures) else { return false };
-        if captures.any_pending() {
-            ctx.request_repaint_after(std::time::Duration::from_millis(16));
+        let mut unissued = false;
+        for captures in [self.control.as_ref(), self.assistant.channel.as_ref()].into_iter().flatten().map(|channel| &channel.captures) {
+            if captures.any_pending() {
+                ctx.request_repaint_after(std::time::Duration::from_millis(16));
+            }
+            unissued |= captures.any_unissued();
         }
-        captures.any_unissued()
+        unissued
     }
 
     /// Reply to finished screenshots; a PNG with a path goes through the automation write
@@ -86,7 +123,7 @@ impl PhotocraftApp {
     /// Answers the replies waiting on injected input once the window host has run it, or fails
     /// them when it withdrew the input.
     pub(crate) fn poll_input(&mut self, ctx: &egui::Context) {
-        if let Some(channel) = self.control.as_mut() {
+        for channel in [self.control.as_mut(), self.assistant.channel.as_mut()].into_iter().flatten() {
             channel.poll_input(&WindowHost::of(ctx));
         }
     }
@@ -112,7 +149,7 @@ impl PhotocraftApp {
 
     /// Job `job` ended: `reply` answers the requests waiting on it.
     pub(crate) fn reply_job(&mut self, job: photocraft_engine::jobs::JobId, reply: &ControlResponse) {
-        if let Some(channel) = self.control.as_mut() {
+        for channel in [self.control.as_mut(), self.assistant.channel.as_mut()].into_iter().flatten() {
             channel.job_finished(job.0, reply);
         }
     }
@@ -120,6 +157,11 @@ impl PhotocraftApp {
     /// The app is closing: release pending screenshots' image budget and answer their requests;
     /// a late callback is inert (it holds only a weak slot).
     pub(super) fn close_control(&mut self) {
+        self.assistant.stop();
+        self.with_assistant_channel(|app, channel| {
+            let finished = channel.captures.cancel_all("the application is closing");
+            app.finish_captures(channel, finished);
+        });
         let Some(mut channel) = self.control.take() else { return };
         let finished = channel.captures.cancel_all("the application is closing");
         self.finish_captures(&mut channel, finished);

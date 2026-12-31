@@ -24,6 +24,8 @@ macro_rules! tl {
         $crate::i18n::t($s)
     };
 }
+#[cfg(not(target_arch = "wasm32"))]
+pub mod assistant;
 mod brush_mode_menu;
 pub mod canvas;
 mod channel_titles;
@@ -438,6 +440,9 @@ pub struct PhotocraftApp {
     /// screenshots, and the screenshot queue (`app/control.rs`).
     #[cfg(not(target_arch = "wasm32"))]
     control: Option<craft::automation::ControlChannel>,
+    /// PhotoCraft Pro: the Assistant panel's conversation, worker and control channel.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub assistant: assistant::Assistant,
     /// Live (uncommitted) adjustment edit shown on canvas while a slider is dragged.
     pub live_adjust: Option<(photocraft_doc::LayerId, Value)>,
     /// Lets GPU tests use small fixtures while exercising large-document preview decisions.

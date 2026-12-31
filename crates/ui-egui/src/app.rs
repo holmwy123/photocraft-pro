@@ -99,6 +99,8 @@ impl PhotocraftApp {
             opacity_keys: craft::behavior::DigitKeys::default(),
             #[cfg(not(target_arch = "wasm32"))]
             control: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            assistant: Default::default(),
             live_adjust: None,
             #[cfg(test)]
             preview_test_area_multiplier: 1,
