@@ -49,6 +49,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("segment", Class::Standalone),
     // Finds, downloads and installs newer builds from this fork's GitHub releases.
     ("selfupdate", Class::Standalone),
+    // The Assistant panel's model loop (local and cloud providers); no workspace dependencies.
+    ("assistant", Class::Standalone),
     ("doc", Class::Layer(1)),
     ("ops", Class::Layer(2)),
     ("paint", Class::Layer(2)),
@@ -76,6 +78,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("photocraft", Class::Exempt),
     ("cli", Class::Exempt),
     ("web", Class::Exempt),
+    ("android", Class::Exempt),
     ("web-boot", Class::Exempt),
     ("xtask", Class::Exempt),
 ];
