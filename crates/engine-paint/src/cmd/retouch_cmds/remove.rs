@@ -43,6 +43,10 @@ const MAX_MARGIN: i32 = 512;
 /// How far the hole grows beyond the stroke, in pixels.
 const GROW: usize = 2;
 
+/// How far a selection's hole grows by default (`fromSelection`): a subject's cut-out edge sits
+/// on its outline, so its soft rim, shadow line and colour fringe need a little more than a stroke.
+const GROW_SELECTION: usize = 4;
+
 /// Seed of the completion, so a removal is reproducible.
 const SEED: u64 = 0x0052_e30e;
 
@@ -70,6 +74,9 @@ struct Plan {
     /// The target is a Smart Object with pixels to sample: its own content is only read, so
     /// `new_layer` is on whatever the options bar says (#12555).
     smart: bool,
+    /// PhotoCraft Pro: the hole is the selection (Remove Subject), grown by this many pixels,
+    /// instead of brush strokes.
+    from_selection: Option<usize>,
 }
 
 /// The layer the stroke addresses, when it is a Smart Object whose rendered pixels can be sampled.
@@ -155,7 +162,40 @@ fn parse_strokes(s: &Session, p: &Value) -> Result<(Vec<Stroke>, Vec<Stroke>, Op
     Ok((strokes, subtracts, id))
 }
 
+/// The plan of a removal whose hole is the selection (`fromSelection`, PhotoCraft Pro's Remove
+/// Subject): the window is the selection's bounds plus the sampling margin.
+fn selection_plan(s: &Session, p: &Value) -> Result<Plan> {
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let canvas = d.doc.bounds();
+    let sel = d.doc.selection.as_ref().ok_or_else(|| bad(CMD, "nothing is selected to remove"))?;
+    let cov = coverage(sel, canvas);
+    let cw = canvas.width() as usize;
+    let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+    for (i, _) in cov.iter().enumerate().filter(|(_, c)| **c >= 0.5) {
+        let (x, y) = (canvas.x0 + (i % cw) as i32, canvas.y0 + (i / cw) as i32);
+        (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
+    }
+    if x0 > x1 {
+        return Err(bad(CMD, "nothing is selected to remove"));
+    }
+    let area = Rect::new(x0, y0, x1, y1);
+    let pixels = u64::from(area.width()) * u64::from(area.height());
+    if pixels > MAX_PIXELS {
+        return Err(bad(CMD, format!("the selection is too large to remove ({pixels} pixels, at most {MAX_PIXELS})")));
+    }
+    let grow = p.get("grow").and_then(Value::as_u64).map_or(GROW_SELECTION, |g| g.min(64) as usize);
+    let window = area.inflate(sampling_margin(area).min(MAX_MARGIN) + grow as i32).intersect(&canvas);
+    let id = if crate::channel_cmds::is_channel_target(p) { None } else { Some(crate::commands::layer_param(s, p)?) };
+    let all_layers = flag(p, "sampleAllLayers", false) && targets_pixels(p);
+    let smart = targets_pixels(p) && smart_object(&d.doc, id);
+    let new_layer = (flag(p, "newLayer", false) || smart) && targets_pixels(p);
+    Ok(Plan { id, strokes: Vec::new(), subtracts: Vec::new(), window, close_loops: false, all_layers, new_layer, smart, from_selection: Some(grow) })
+}
+
 fn plan(s: &Session, p: &Value) -> Result<Plan> {
+    if flag(p, "fromSelection", false) {
+        return selection_plan(s, p);
+    }
     let (strokes, subtracts, id) = parse_strokes(s, p)?;
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let canvas = d.doc.bounds();
@@ -180,7 +220,7 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
     // painted into, so its fill goes to a new layer above it whatever the option says (#12555).
     let smart = targets_pixels(p) && smart_object(&d.doc, id);
     let new_layer = (flag(p, "newLayer", false) || smart) && targets_pixels(p);
-    Ok(Plan { id, strokes, subtracts, window, close_loops, all_layers, new_layer, smart })
+    Ok(Plan { id, strokes, subtracts, window, close_loops, all_layers, new_layer, smart, from_selection: None })
 }
 
 /// The footprints of `strokes` over `win`, in `m` (the window's rows are `w` pixels wide): every
@@ -210,6 +250,12 @@ fn stamp_footprints(win: &Rect, w: usize, strokes: &[Stroke], m: &mut [bool]) ->
 fn hole(plan: &Plan, sel: Option<&Surface>) -> Result<Vec<bool>> {
     let win = plan.window;
     let (w, h) = (win.width() as usize, win.height() as usize);
+    // Remove Subject: the selection is the hole (mostly-selected pixels), grown past its rim
+    if let Some(grow) = plan.from_selection {
+        let Some(sel) = sel else { return Ok(vec![false; w * h]) };
+        let m: Vec<bool> = coverage(sel, win).iter().map(|c| *c >= 0.5).collect();
+        return Ok(photocraft_algo::remove::dilate(w, h, &m, grow));
+    }
     let mut m = vec![false; w * h];
     stamp_footprints(&win, w, &plan.strokes, &mut m)?;
     if plan.close_loops {
@@ -236,7 +282,14 @@ fn hole(plan: &Plan, sel: Option<&Surface>) -> Result<Vec<bool>> {
 fn run_remove(doc: &mut Document, plan: &Plan, p: &Value, ctx: &crate::jobs::JobCtx, label: &str) -> Result<Option<(Region, Vec<bool>)>> {
     let hole = hole(plan, doc.selection.as_ref())?;
     if !hole.iter().any(|m| *m) {
-        return Err(bad(CMD, "the stroke doesn't cover anything that can change (check the selection)"));
+        return Err(bad(
+            CMD,
+            if plan.from_selection.is_some() {
+                "nothing is selected to remove"
+            } else {
+                "the stroke doesn't cover anything that can change (check the selection)"
+            },
+        ));
     }
     if hole.iter().all(|m| *m) {
         return Err(bad(CMD, "nothing is left around the stroke to fill it from"));
@@ -367,3 +420,20 @@ mod remove_smart_object_tests;
 #[cfg(test)]
 #[path = "remove_subtract_grow_tests.rs"]
 mod remove_subtract_grow_tests;
+
+/// PhotoCraft Pro: Edit > Remove Subject. Select Subject finds the main subject (its AI model only
+/// outlines it, when downloaded; otherwise the classic subject finder), then the Remove fill
+/// replaces it from its surroundings, edges that run behind it carried straight across. Two
+/// History steps (Select Subject, Remove Tool); the selection stays, showing what was removed.
+pub(super) fn remove_subject(s: &mut Session, p: &Value) -> Result<Value> {
+    let all = flag(p, "sampleAllLayers", false);
+    s.execute("select.subject", json!({"sampleAllLayers": all, "ai": p.get("ai").and_then(Value::as_bool).unwrap_or(true)}))?;
+    let mut q = json!({"fromSelection": true, "sampleAllLayers": all, "newLayer": flag(p, "newLayer", false)});
+    if let Some(g) = p.get("grow") {
+        q["grow"] = g.clone();
+    }
+    if let Some(l) = p.get("layer") {
+        q["layer"] = l.clone();
+    }
+    remove(s, &q)
+}

@@ -361,10 +361,20 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: None,
             params: brush_params!(
-                r#","strokes":[[[x,y,pressure?],…]|{"points":[…],"size"?,"hardness"?,"spacing"?,"subtract"?},…]? (several strokes removed together, as one job and one undo step, each with its own size, hardness and spacing when given; "subtract":bool=false on an entry takes its footprint back out of the hole, as the options bar's Subtract from brushed area and an Alt-drag send it (#12543); else "points"),"closeLoops":bool=true (a stroke around an object removes what it encloses),"sampleAllLayers":bool=false,"newLayer":bool=false (the fill goes to a new layer above the target, which stays as it was; always on for a Smart Object layer) → {"damage","layer"? (a new edits layer; with "smartObject":true when it holds edits taken from a Smart Object layer, which kept its own pixels)} (a background job)"#
+                r#","strokes":[[[x,y,pressure?],…]|{"points":[…],"size"?,"hardness"?,"spacing"?,"subtract"?},…]? (several strokes removed together, as one job and one undo step, each with its own size, hardness and spacing when given; "subtract":bool=false on an entry takes its footprint back out of the hole, as the options bar's Subtract from brushed area and an Alt-drag send it (#12543); else "points"),"closeLoops":bool=true (a stroke around an object removes what it encloses),"fromSelection":bool=false (PhotoCraft Pro: the hole is the selection instead of strokes, grown by "grow":px=4),"sampleAllLayers":bool=false,"newLayer":bool=false (the fill goes to a new layer above the target, which stays as it was; always on for a Smart Object layer) → {"damage","layer"? (a new edits layer; with "smartObject":true when it holds edits taken from a Smart Object layer, which kept its own pixels)} (a background job)"#
             ),
             enabled: remove::enabled,
             run: remove::remove,
+            journal: true,
+        },
+        CommandSpec {
+            id: "edit.removeSubject",
+            label: "Remove Subject",
+            menu: &["Edit"],
+            shortcut: None,
+            params: r#"{"sampleAllLayers":bool=false,"newLayer":bool=false (the fill goes to a new layer above),"grow":px=4 (how far past the subject's outline the removal reaches, 0..64),"ai":bool=true (Select Subject's outline model when downloaded),"layer":id?=active} → {"damage","layer"?} (Select Subject, then the Remove fill over the selection, edges behind the subject carried across; a background job; PhotoCraft Pro)"#,
+            enabled: remove::enabled,
+            run: remove::remove_subject,
             journal: true,
         },
         CommandSpec {
@@ -476,3 +486,5 @@ mod content_aware_move_history_names_tests;
 
 #[cfg(test)]
 mod remove_history_name_tests;
+#[cfg(test)]
+mod remove_subject_tests;
